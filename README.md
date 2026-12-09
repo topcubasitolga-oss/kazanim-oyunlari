@@ -37,7 +37,25 @@ Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, �
 | `app.js`, `style.css`, `assets.js` | Uygulama, görünüm, görseller |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
 | `tools/check.js` | Bütün havuzları üretip denetler: `node tools/check.js` |
-| `tools/tek_dosya.py` | Siteyi tek HTML dosyasına toplar |
+| `tools/tek_dosya.py` | Siteyi Claude artifact'ı için tek sayfaya toplar (çizimler `emo-*.js` demetlerinde) |
+| `ses.js`, `ses/` | Hazır seslendirme: `ses/p/<paket>.mp3` sesler, `ses/i/<tema>.json` dizinler |
+| `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
+| `tools/ses_topla.js` → `tools/ses_uret.py` → `tools/ses_paket.py` → `tools/ses_denetle.js` | Seslendirme hattı: metinleri topla, seslendir, paketle, denetle |
+| `tools/okunus.py` | Sayı, kesir, saat, birim, işlem ve kısaltmaların okunuşu |
+| `tools/gorsel_yap.py` | 3B çizim setini üretir |
+
+## Seslendirme
+
+Oyunlardaki bütün cümleler (arayüz, oyun tanıtımları, sorular, seçenekler, kartlar) önceden seslendirilir; tarayıcının kendi sesine yalnızca listede olmayan bir metin için başvurulur.
+
+- Türkçe ses: Piper `tr_TR-fahrettin-medium` (veri seti CC0), İngilizce ses: Piper `en_GB-cori-high` (kamu malı LibriVox kayıtları). Modeller k2-fsa/sherpa-onnx sürümlerinden alındı.
+- Üretici havuzlar (Matematik, Türkçe, İngilizce) `kayit.js` içindeki 4 sabit tohumla üretilir; böylece her sorunun metni önceden bilinir.
+- Her metnin anahtarı `ses.js` içindeki `sesKey(dil, metin)` işlevidir. Tarayıcı, temanın dizininden paketi ve bayt aralığını bulur, sesi HTTP Range isteğiyle indirir.
+- İçerik değişince: `node tools/ses_topla.js liste.json`, `python3 tools/ses_uret.py liste.json onbellek/`, `python3 tools/ses_paket.py liste.json onbellek/`, `node tools/ses_denetle.js liste.json`.
+
+## Görseller
+
+Emojiler oyun içinde 3B çizimlerle gösterilir: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 3D (MIT lisansı), bayraklar [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0). Aile ve arkadaş görselleri Fluent kişi çizimlerinden birleştirildi. Lisans metni: `img/e/LICENSE-fluentui-emoji.txt`.
 
 ## Kısa yazım (icerik/*.js)
 

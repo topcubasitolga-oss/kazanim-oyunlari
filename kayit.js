@@ -53,14 +53,21 @@ const BANK = (function () {
     const ready = e.fit !== "degil" && has(e);
     return { fit: e.fit || (ready ? "uygun" : null), ready, note: e.fitNote || "" };
   }
-  function get(key) {
+  /* Üretici havuzlar sabit tohumlarla üretilir: her açılışta SEEDS tohumdan biri seçilir.
+     Böylece bütün soru metinleri önceden bilinir ve hazır seslendirilebilir. */
+  const SEEDS = 4;
+  const hs = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+  const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function get(key, seed) {
     const e = M[key];
     if (!e) return null;
     const o = { quiz: (e.quiz || []).slice(), pairs: (e.pairs || []).slice(), groups: (e.groups || []).slice(), orders: (e.orders || []).slice(),
       pairHint: e.pairHint, fit: e.fit, fitNote: e.fitNote || "", lang: e.lang };
     if (e.gen) {
       let g = null;
-      try { g = e.gen() || {}; } catch (err) { g = {}; if (window.console) console.error(key, err); }
+      if (seed == null) seed = Math.floor(Math.random() * SEEDS);
+      const keep = Math.random; Math.random = rng(hs(key) + seed * 7919);
+      try { g = e.gen() || {}; } catch (err) { g = {}; if (window.console) console.error(key, err); } finally { Math.random = keep; }
       ["quiz", "pairs", "groups", "orders"].forEach(k => { if (g[k]) o[k] = o[k].concat(g[k]); });
       if (!o.pairHint && g.pairHint) o.pairHint = g.pairHint;
       if (!o.fit && g.fit) o.fit = g.fit;
@@ -76,5 +83,5 @@ const BANK = (function () {
     if (!o.fit) o.fit = "uygun";
     return o;
   }
-  return { put, gen, mark, dsl, get, info, raw: M };
+  return { put, gen, mark, dsl, get, info, raw: M, SEEDS };
 })();

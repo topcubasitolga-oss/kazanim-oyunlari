@@ -1,17 +1,33 @@
-# Siteyi tek bir HTML dosyasına toplar (Claude artifact için): python3 tools/tek_dosya.py <çıktı>
-import re, sys, pathlib
+# Siteyi Claude artifact'ı için hazırlar: python3 tools/tek_dosya.py <çıktı klasörü>
+# index.html: bütün betikler ve stil içine gömülü tek sayfa.
+# emo-1.js ... emo-4.js: 3B çizimler (data: adresleri; bir dosyada birkaç yüzden fazla olmasın diye bölünür).
+# Sesler (ses/i, ses/p) artifact'a dosya olarak ayrıca yüklenir; sayfa onları göreli yoldan okur.
+import base64, json, re, sys, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
-out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/home/claude/artifact/index.html')
+out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/home/claude/artifact')
+out.mkdir(parents=True, exist_ok=True)
 idx = (root / 'index.html').read_text()
 css = (root / 'style.css').read_text()
 scripts = re.findall(r'<script src="([^"?]+)', idx)
-parts = []
+# 3B çizim demetleri
+webp = sorted((root / 'img' / 'e').glob('*.webp'))
+N = 4
+per = (len(webp) + N - 1) // N
+emo_files = []
+for i in range(N):
+    chunk = webp[i * per:(i + 1) * per]
+    d = {p.stem: 'data:image/webp;base64,' + base64.b64encode(p.read_bytes()).decode() for p in chunk}
+    name = f'emo-{i + 1}.js'
+    (out / name).write_text('window.EMO_DATA = Object.assign(window.EMO_DATA || {}, ' + json.dumps(d, separators=(',', ':')) + ');\n')
+    emo_files.append(name)
+parts = ['<script src="' + f + '"></script>' for f in emo_files]
 for s in scripts:
     t = (root / s).read_text()
     assert '</script' not in t.lower(), s
     parts.append('<script>\n' + t + '\n</script>')
 head = idx.split('<link rel="stylesheet"')[0]
+if 'claude:search' not in head:
+    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; on beş oyun şablonundan biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Sesli okuma ve 3B çizimli kartlar içerir.">', 1)
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
-out.parent.mkdir(parents=True, exist_ok=True)
-out.write_text(html)
-print(out, len(html.encode()) // 1024, 'KB', len(scripts), 'betik')
+(out / 'index.html').write_text(html)
+print(out / 'index.html', len(html.encode()) // 1024, 'KB', len(scripts), 'betik;', len(emo_files), 'çizim demeti', sum((out / f).stat().st_size for f in emo_files) // 1024, 'KB')

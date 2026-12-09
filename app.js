@@ -35,38 +35,173 @@
       o.start(t); o.stop(t + 0.36);
     } catch (e) { /* ses yoksa sessiz devam */ }
   }
-  function say(text) {
-    if (!soundOn) return;
-    try {
-      const s = window.speechSynthesis; if (!s) return;
-      text = String(text);
-      // İngilizce içerikte Türkçe harf geçmeyen metinler İngilizce sesle okunur.
-      const en = curLang === "en" && !/[çğıöşüÇĞİÖŞÜ]/.test(text);
-      text = en ? text.replace(/\n/g, " ") : text.replace(/−/g, " eksi ").replace(/\+/g, " artı ").replace(/=/g, " eşittir ").replace(/·/g, ", ").replace(/(^|\s)\?(\s|$)/g, " kaç ").replace(/\n/g, " ");
-      if (!/[\p{L}\p{N}]/u.test(text)) return;
-      s.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = en ? "en-GB" : "tr-TR"; u.rate = en ? 0.85 : 0.9;
-      const v = s.getVoices().find(v => en ? /^en/i.test(v.lang) : /^tr/i.test(v.lang)); if (v) u.voice = v;
-      s.speak(u);
-    } catch (e) { /* seslendirme yoksa sessiz devam */ }
-  }
+  /* Hazır seslendirme: her metin önceden doğal sesle okunup ses/p/<paket>.mp3 içine konmuştur.
+     ses/i/<alan>.json dizini metnin anahtarını (ses.js) paket ve bayt aralığına bağlar. Bulunamayan metin cihazın sesiyle okunur. */
+  const SES = (function () {
+    const BASE = "ses/";
+    const idx = {}, bufs = {}, urls = new Map();
+    const aud = new Audio(); aud.preload = "auto";
+    let area = null, qid = 0, done = null, unlocked = false;
+    const SILENT = "data:audio/mpeg;base64,//NAxAAAAANIAAAAAExBTUU0LjBVVVVVVVVVVVVVVVVMQU1FNC4wVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEWwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4wVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+    // iPad ve iPhone, sesin ilk kez bir dokunuşla başlatılmasını ister.
+    function unlock() {
+      if (unlocked) return; unlocked = true;
+      if (!aud.paused) return;
+      try { aud.src = SILENT; const p = aud.play(); p && p.catch && p.catch(() => {}); } catch (e) {}
+    }
+    ["pointerdown", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
+    function index(name) {
+      if (!name) return Promise.resolve(null);
+      if (!idx[name]) idx[name] = fetch(BASE + "i/" + name + ".json").then(r => r.ok ? r.json() : null).then(j => {
+        const m = new Map(); if (!j) return m;
+        j.k.split(" ").forEach((k, i) => m.set(k, [j.p[j.d[3 * i]], j.d[3 * i + 1], j.d[3 * i + 2]]));
+        return m;
+      }).catch(() => new Map());
+      return idx[name];
+    }
+    // Sunucu bayt aralığı (Range) gönderiyorsa yalnızca gereken ses indirilir; göndermiyorsa paket bir kez
+    // bütün olarak indirilir ve sesler oradan kesilir. İlk istek sunucunun hangisini yaptığını öğrenir.
+    let probe = null;
+    const purl = pk => BASE + "p/" + pk + ".mp3";
+    function whole(pk) { return bufs[pk] || (bufs[pk] = fetch(purl(pk)).then(r => { if (!r.ok) throw new Error("ses yok"); return r.arrayBuffer(); })); }
+    function part(pk, off, len) {
+      return fetch(purl(pk), { headers: { Range: "bytes=" + off + "-" + (off + len - 1) } }).then(r => {
+        if (r.status === 206) return r.arrayBuffer();
+        if (!r.ok) throw new Error("ses yok");
+        bufs[pk] = bufs[pk] || r.arrayBuffer();
+        return bufs[pk].then(b => b.slice(off, off + len));
+      });
+    }
+    function bytes(pk, off, len) {
+      if (bufs[pk]) return bufs[pk].then(b => b.slice(off, off + len));
+      if (!probe) { const first = part(pk, off, len); probe = first.then(() => !bufs[pk], () => true); return first; }
+      return probe.then(ok => ok ? part(pk, off, len) : whole(pk).then(b => b.slice(off, off + len)));
+    }
+    function clip(t, l) {
+      const k = sesKey(l, t);
+      if (urls.has(k)) return urls.get(k);
+      const p = Promise.all([index("ui"), index(area)]).then(([u, a]) => {
+        const loc = (a && a.get(k)) || (u && u.get(k));
+        if (!loc) return null;
+        return bytes(loc[0], loc[1], loc[2]).then(b => URL.createObjectURL(new Blob([b], { type: "audio/mpeg" })));
+      }).catch(() => null);
+      urls.set(k, p);
+      p.then(u => { if (!u) urls.delete(k); });
+      return p;
+    }
+    function bestVoice(l) {
+      const vs = (window.speechSynthesis.getVoices() || []).filter(v => l === "en" ? /^en/i.test(v.lang) : /^tr/i.test(v.lang));
+      const score = v => (/natural|online|neural|enhanced|premium|wavenet/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 3 : 0) + (l === "en" && /GB/i.test(v.lang) ? 1 : 0);
+      return vs.sort((a, b) => score(b) - score(a))[0];
+    }
+    function device(t, l) {
+      return new Promise(res => {
+        try {
+          const s = window.speechSynthesis; if (!s) return res();
+          let x = sesMetin(t);
+          if (l !== "en") x = x.replace(/−/g, " eksi ").replace(/\+/g, " artı ").replace(/×/g, " çarpı ").replace(/÷/g, " bölü ").replace(/=/g, " eşittir ").replace(/[·→]/g, ", ").replace(/(^|\s)\?(\s|$)/g, " kaç ");
+          const u = new SpeechSynthesisUtterance(x);
+          u.lang = l === "en" ? "en-GB" : "tr-TR"; u.rate = l === "en" ? 0.85 : 0.92;
+          const v = bestVoice(l); if (v) u.voice = v;
+          const end = () => { clearTimeout(tm); res(); };
+          const tm = setTimeout(end, 1500 + x.length * 120);
+          u.onend = end; u.onerror = end;
+          s.speak(u);
+        } catch (e) { res(); }
+      });
+    }
+    function playUrl(u) {
+      return new Promise(res => {
+        done = res;
+        aud.onended = aud.onerror = () => { if (done === res) { done = null; res(); } };
+        aud.src = u;
+        const p = aud.play(); if (p && p.catch) p.catch(() => { if (done === res) { done = null; res(); } });
+      });
+    }
+    function stop() {
+      qid++;
+      try { aud.pause(); } catch (e) {}
+      if (done) { const d = done; done = null; d(); }
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    // parts: [[metin, dil], ...] sırayla, aralarında kısa bir duraklamayla okunur.
+    async function speak(parts) {
+      stop();
+      const my = qid;
+      for (const [t, l] of parts) {
+        const u = await clip(t, l);
+        if (my !== qid) return;
+        if (u) await playUrl(u); else await device(t, l);
+        if (my !== qid) return;
+        await new Promise(r => setTimeout(r, 140));
+      }
+    }
+    return { speak, stop, area: a => { area = a; index("ui"); index(a); }, prefetch: list => list.forEach(([t, l]) => clip(t, l)) };
+  })();
+  const speakable = t => t != null && /[\p{L}\p{N}]/u.test(String(t));
+  const parts = (list, ui) => [].concat(list).filter(speakable).map(t => [sesMetin(t), ui ? "tr" : sesDil(curLang, sesMetin(t))]);
+  // İçerik metni (sorular, seçenekler, kartlar): dersin diline göre okunur.
+  function say(list) { const p = soundOn ? parts(list) : []; return p.length ? SES.speak(p) : Promise.resolve(); }
+  // Arayüz cümlesi: her zaman Türkçe. tools/ses_topla.js bu çağrıları bulup seslendirir.
+  function sayUI(list) { const p = soundOn ? parts(list, true) : []; return p.length ? SES.speak(p) : Promise.resolve(); }
+  function warm(list) { if (soundOn) SES.prefetch(parts(list)); }
+  // Soru görselindeki işlem ya da sayı dizisi soruyla birlikte okunur.
+  const isTextE = e => !!e && e.length > 24 && /[a-zçğıöşü]{3,}/i.test(e);
+  const exprOf = e => e && !isTextE(e) && /\d/.test(e) ? e : null;
+  const readAll = (q, opts) => [exprOf(q.e), q.q].concat(q.so === 0 ? [] : opts.map(o => o.t));
   const T = [];
   function later(fn, ms) { const id = setTimeout(fn, ms); T.push(id); return id; }
   let onKey = null;
   function clearAll() { while (T.length) { const id = T.pop(); clearTimeout(id); clearInterval(id); } if (onKey) { document.removeEventListener("keydown", onKey); onKey = null; } }
   function qeEl(e) {
     if (!e) return null;
-    if (e.length > 24 && /[a-zçğıöşü]{3,}/i.test(e)) {
+    if (isTextE(e)) {
       const box = h("div.qe.text", e);
-      if (e.length > 70) box.prepend(h("button.listen.small", { type: "button", onclick: () => say(e) }, "🔊 Metni dinle"));
+      box.prepend(h("button.listen.small", { type: "button", onclick: () => say(e) }, "🔊 Metni dinle"));
       return box;
     }
     const many = e.length > 8 || /\s/.test(e);
     if (/\d/.test(e)) return h("div.qe.expr", e);
     return many ? h("div.qe.many", e) : h("div.qe", { "aria-hidden": "true" }, e);
   }
-  function hush() { clearAll(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} }
+  function hush() { clearAll(); SES.stop(); }
+
+  /* ---------- 3B görseller ----------
+     Metindeki emojiler, varsa img/e/<kod>.webp çizimiyle değiştirilir (Microsoft Fluent Emoji 3D, MIT; bayraklar Twemoji, CC BY 4.0).
+     Liste emoji.js içindedir; listede olmayan emoji metin olarak kalır. */
+  const EMO_RE = /\p{Regional_Indicator}\p{Regional_Indicator}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*/gu;
+  const emoKey = g => Array.from(g).map(c => c.codePointAt(0).toString(16)).filter(x => x !== "fe0f").join("-");
+  const emoSrc = k => (window.EMO_DATA && window.EMO_DATA[k]) || "img/e/" + k + ".webp";
+  function emoText(node) {
+    const s = node.nodeValue;
+    if (!s || !/[\u203C-\u3299\uD83C-\uDBFF#*0-9]/.test(s)) return;
+    const frag = document.createDocumentFragment();
+    let last = 0, hit = false, m;
+    EMO_RE.lastIndex = 0;
+    while ((m = EMO_RE.exec(s))) {
+      const k = emoKey(m[0]);
+      if (typeof EMO === "undefined" || !EMO.has(k)) continue;
+      if (m.index > last) frag.append(s.slice(last, m.index));
+      const im = document.createElement("img");
+      im.className = "emo"; im.alt = m[0]; im.draggable = false; im.decoding = "async"; im.src = emoSrc(k);
+      frag.append(im); last = m.index + m[0].length; hit = true;
+    }
+    if (!hit) return;
+    if (last < s.length) frag.append(s.slice(last));
+    node.replaceWith(frag);
+  }
+  function emoWalk(n) {
+    if (n.nodeType === 3) return emoText(n);
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|svg)$/i.test(n.nodeName)) return;
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(emoText);
+  }
+  try {
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(emoWalk))).observe(document.body, { childList: true, subtree: true });
+    // Çizim yüklenemezse emoji metne geri döner.
+    document.addEventListener("error", e => { const t = e.target; if (t && t.classList && t.classList.contains("emo")) t.replaceWith(t.alt); }, true);
+  } catch (e) { /* eski tarayıcıda emoji olarak kalır */ }
 
   /* ---------- kayıt ---------- */
   let best = {};
@@ -200,6 +335,7 @@
       const p = BANK.get(x.key) || { quiz: [], pairs: [], groups: [], orders: [], fit: null, fitNote: "" };
       cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb });
     }
+    SES.area(x.course + "-" + x.grade + "-" + x.area);
     return cur;
   }
   function choose(x) { sel.grade = x.grade; sel.course = x.course; sel.area = x.area; sel.key = x.key; sel.q = ""; cur = null; showHome("games"); }
@@ -303,7 +439,8 @@
           step(3, word, !!sel.course, areaChips),
           step(4, "Öğrenme çıktısı", !!sel.area, outList, ".col")),
         gamesBox,
-        h("p.status", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."))
+        h("p.status", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
+        h("p.credits", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). 3B çizimler: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0)."))
     );
     if (focus === "games" && out) { const g = document.getElementById("games"); g && g.scrollIntoView({ block: "start" }); }
     else if (!focus) window.scrollTo(0, 0);
@@ -343,7 +480,7 @@
         h("p", g.desc),
         h("button.go.big", { type: "button", onclick: () => g.play(g, o) }, "▶ Başla"))));
     window.scrollTo(0, 0);
-    say(g.name + ". " + g.desc);
+    sayUI(g.name + ". " + g.desc);
   }
   function stage(g, o, total) {
     const dots = h("div.dots", { "aria-hidden": "true" });
@@ -357,7 +494,7 @@
     stars = stars || (score / total >= 0.85 ? 3 : score / total >= 0.6 ? 2 : 1);
     saveBest(o.key + "|" + g.id, stars);
     clearAll(); beep(true); confetti();
-    say(stars === 3 ? "Harika! Üç yıldız kazandın." : "Tebrikler! Oyunu bitirdin.");
+    if (stars === 3) sayUI("Harika! Üç yıldız kazandın."); else sayUI("Tebrikler! Oyunu bitirdin.");
     body.replaceChildren(h("div.end",
       mascot("jump"),
       h("div.bigstars", { "aria-label": stars + " yıldız" }, starStr(stars)),
@@ -381,15 +518,16 @@
         else { tried = true; b.classList.add("bad"); b.disabled = true; beep(false); }
       } }, op.e ? h("span.oe", { "aria-hidden": "true" }, op.e) : null, h("span.ot" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t));
       grid.append(h("div.optw", b,
-        h("button.ospk", { type: "button", "aria-label": op.t + " seçeneğini dinle", onclick: () => say(op.t) }, "🔊")));
+        q.so !== 0 && speakable(op.t) ? h("button.ospk", { type: "button", "aria-label": op.t + " seçeneğini dinle", onclick: () => say(op.t) }, "🔊") : null));
     });
     root.replaceChildren(
       h("div.q",
         qeEl(q.e),
         h("h2", q.q),
-        h("button.listen", { type: "button", onclick: () => say(q.q + ". " + opts.map(o => o.t).join(". ")) }, "🔊 Dinle")),
+        h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")),
       grid);
-    say(q.q);
+    say([exprOf(q.e), q.q]);
+    warm(readAll(q, opts));
   }
 
   /* ---------- 1. Bil Bakalım ---------- */
@@ -425,7 +563,7 @@
     });
     const lead = h("p.lead", "Bir kutu seç.");
     st.body.append(lead, grid, panel);
-    say("Bir kutu seç.");
+    sayUI("Bir kutu seç.");
   }
 
   /* ---------- 3. Balon Patlat ---------- */
@@ -455,10 +593,10 @@
       });
       st.body.replaceChildren(
         h("div.q.slim", qeEl(q.e), h("h2", q.q),
-          h("button.listen", { type: "button", onclick: () => say(q.q + ". " + opts.map(o => o.t).join(". ")) }, "🔊 Dinle")),
+          h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")),
         sky);
       requestAnimationFrame(() => sky.style.setProperty("--travel", (sky.clientHeight + 220) + "px"));
-      say(q.q);
+      say([exprOf(q.e), q.q]); warm(readAll(q, opts));
     })();
   }
 
@@ -489,7 +627,8 @@
     const right = h("div.mcol", shuffle(ps.map((p, i) => card(p[1], i, "b"))));
     const hint = o.pairHint || "Soldan bir kart, sağdan eşini seç.";
     st.body.append(h("p.lead", hint), h("div.mgrid", left, right));
-    say(hint);
+    if (o.pairHint) say(o.pairHint); else sayUI("Soldan bir kart, sağdan eşini seç.");
+    warm(ps.flatMap(p => [norm(p[0]).t, norm(p[1]).t]));
   }
 
   /* ---------- 5. Hafıza Kartları ---------- */
@@ -520,7 +659,8 @@
     });
     const hint = o.pairHint || "İki kart çevir, eş olanları bul.";
     st.body.append(h("p.lead", hint), grid);
-    say(hint);
+    if (o.pairHint) say(o.pairHint); else sayUI("İki kart çevir, eş olanları bul.");
+    warm(cards.map(c => c.t));
   }
 
   /* ---------- 6. Grupla ---------- */
@@ -552,8 +692,11 @@
       say(it[0]);
     }
     st.body.append(h("p.lead", set.t), cardBox, baskets);
-    say(set.t);
-    setTimeout(show, 1400);
+    // İlk kart, yönerge okunduktan sonra gelir.
+    let started = false;
+    const go = () => { if (started || !st.body.isConnected) return; started = true; show(); };
+    say(set.t).then(() => later(go, 250)); later(go, 6000);
+    warm(items.map(x => x[0]));
   }
 
   /* ---------- 7. Çarkıfelek ---------- */
@@ -569,7 +712,7 @@
     const table = h("div.wheelbox", h("div.wpointer", { "aria-hidden": "true" }), wheel, btn);
     const panel = h("div.boxpanel", { hidden: "" });
     st.body.append(table, panel);
-    say("Çarkı çevir.");
+    sayUI("Çarkı çevir.");
     function spin() {
       if (busy || !left.length) return; busy = true; btn.disabled = true;
       const k = left.splice(Math.floor(Math.random() * left.length), 1)[0];
@@ -606,10 +749,10 @@
         later(() => { i++; next(); }, 1100);
       } }, label);
       st.body.replaceChildren(
-        h("div.q", qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(q.q + ". " + shown.t) }, "🔊 Dinle")),
+        h("div.q", qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say([exprOf(q.e), q.q, shown.t]) }, "🔊 Dinle")),
         h("p.lead", "Bu cevap doğru mu?"), card,
         h("div.tfrow", mk("✔ Doğru", true, "yes"), mk("✘ Yanlış", false, "no")));
-      say(q.q + ". " + shown.t);
+      say([exprOf(q.e), q.q, shown.t]);
     })();
   }
 
@@ -624,7 +767,7 @@
       clearAll();
       if (i >= qs.length || lives <= 0) return finish(g, o, st.body, right, qs.length, null, points + " puan · " + right + " / " + qs.length + " doğru");
       let left = LIMIT, over = false;
-      const bar = h("i"); const draw = () => { hud.replaceChildren(h("span.lives", "❤".repeat(lives) + "♡".repeat(3 - lives)), h("div.timer", bar), h("span.points", points + " puan")); bar.style.width = (left / LIMIT * 100) + "%"; };
+      const bar = h("i"); const draw = () => { hud.replaceChildren(h("span.lives", "❤️".repeat(lives) + "🤍".repeat(3 - lives)), h("div.timer", bar), h("span.points", points + " puan")); bar.style.width = (left / LIMIT * 100) + "%"; };
       draw();
       const id = setInterval(() => { left--; bar.style.width = (left / LIMIT * 100) + "%"; if (left <= 0 && !over) { over = true; clearInterval(id); lives--; beep(false); st.mark(i, false); i++; next(); } }, 1000); T.push(id);
       askQuestion(area, qs[i], ok => { if (over) return; over = true; clearInterval(id); if (ok) { right++; points += 10 + left; } else lives--; st.mark(i, ok); i++; next(); }, true);
@@ -651,6 +794,7 @@
       say(it.t);
     }
     st.body.append(h("p.lead", o.pairHint || "Üstteki kartın eşine dokun."), prompt, grid);
+    warm(ps.map(p => norm(p[0]).t));
     show();
   }
 
@@ -670,7 +814,7 @@
         h("button.tf.no", { type: "button", onclick: () => { st.mark(i, false); i++; next(); } }, "Bilemedim"));
       const card = h("button.bigcard", { type: "button", onclick: () => { flipped = !flipped; card.classList.toggle("back", flipped); fill(flipped ? b : a); say((flipped ? b : a).t); row.hidden = false; } }, face, h("span.fliphint", "Çevirmek için dokun"));
       st.body.replaceChildren(h("p.lead", o.pairHint || "Eşini düşün, sonra kartı çevir."), card, row);
-      say(a.t);
+      say(a.t); warm([b.t]);
     })();
   }
 
@@ -724,7 +868,7 @@
         } }, it.e ? h("span.me", { "aria-hidden": "true" }, it.e) : null, h("span.mt", it.t));
         return b; })));
       st.body.replaceChildren(h("p.lead", set.t), slots, pool);
-      say(set.t);
+      say(set.t); warm(set.i.map(x => norm(x).t));
     })();
   }
 
@@ -774,8 +918,8 @@
       answers = opts.map((op, k) => { const [x, y] = SPOTS[k]; const cell = cells[y * W + x]; cell.classList.add("ans");
         cell.append(...[op.e ? h("span.me", { "aria-hidden": "true" }, op.e) : null, h("span.mt" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t)].filter(Boolean));
         return { x, y, ok: op.ok, cell, gone: false }; });
-      qbar.replaceChildren(...[qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(q.q + ". " + opts.map(z => z.t).join(". ")) }, "🔊 Dinle")].filter(Boolean));
-      place(); say(q.q);
+      qbar.replaceChildren(...[qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")].filter(Boolean));
+      place(); say([exprOf(q.e), q.q]); warm(readAll(q, opts));
     }
     st.body.append(qbar, maze, h("p.hint", "Gitmek istediğin kareye dokun."));
     const gid = setInterval(() => {
@@ -810,9 +954,9 @@
         air.append(b);
       });
       st.body.replaceChildren(
-        h("div.q.slim", qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(q.q + ". " + opts.map(z => z.t).join(". ")) }, "🔊 Dinle")), air);
+        h("div.q.slim", qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")), air);
       requestAnimationFrame(() => air.style.setProperty("--travel", (air.clientWidth + 260) + "px"));
-      say(q.q);
+      say([exprOf(q.e), q.q]); warm(readAll(q, opts));
     })();
   }
 

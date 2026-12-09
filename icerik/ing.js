@@ -87,10 +87,10 @@
     const vocab = n => many(n, () => { const w = pick(W); return { q: "What is this?", e: w[1], o: [w[0]].concat(others(w, 2, 0).map(x => x[0])) }; });
     const listen = n => many(n, () => { const w = pick(W); return { q: "Listen and choose: " + w[0], e: "🔊", o: [w[1]].concat(others(w, 2, 1).map(x => x[1])) }; });
     const read = n => many(n, () => { const w = pick(W); return { q: "Read and choose the picture: " + w[0], e: "📖", o: [w[1]].concat(others(w, 2, 1).map(x => x[1])) }; });
-    const spell = n => many(n, () => { const w = pick(W); const m = misspell(w[0]); return m.length < 2 ? null : { q: "Choose the correct spelling.", e: w[1], o: [w[0]].concat(m) }; });
+    const spell = n => many(n, () => { const w = pick(W); const m = misspell(w[0]); return m.length < 2 ? null : { q: "Choose the correct spelling.", e: w[1], o: [w[0]].concat(m), so: 0 }; });
     const initial = n => many(n, () => { const w = pick(W); const L = w[0][0].toLowerCase(); const d = shuf(W.filter(x => x[0][0].toLowerCase() !== L)).slice(0, 2); return d.length < 2 ? null : { q: "Which word starts with the letter " + L.toUpperCase() + " " + L + "?", e: "🔤", o: [w[0]].concat(d.map(x => x[0])) }; });
     const phrase = n => many(n, () => { const p = pick(th.ph); return { q: p[0] + " What do you say?", e: p[1], o: [p[2]].concat(shuf(th.ph.filter(x => x !== p)).slice(0, 2).map(x => x[2])) }; });
-    const sentence = n => many(n, () => { const s = pick(th.s); const a = scramble(s); let b = scramble(s); for (let t = 0; t < 10 && b === a; t++) b = scramble(s); return a === b ? null : { q: "Which sentence is correct?", e: "✍️", o: [s, a, b] }; });
+    const sentence = n => many(n, () => { const s = pick(th.s); const a = scramble(s); let b = scramble(s); for (let t = 0; t < 10 && b === a; t++) b = scramble(s); return a === b ? null : { q: "Which sentence is correct?", e: "✍️", o: [s, a, b], so: 0 }; });
     const mix = { L: [listen(8), vocab(4)], P: [initial(8), listen(4)], R: [read(8), phrase(4)], V: [vocab(8), listen(4)], G: [sentence(6), phrase(5)], W: [spell(8), sentence(4)], S: [phrase(8), vocab(4)] }[skill] || [vocab(8)];
     const quiz = mix[0].concat(mix[1]);
     const c0 = shuf(W.filter(x => x[2] === 0)).slice(0, 4), c1 = shuf(W.filter(x => x[2] === 1)).slice(0, 4);
