@@ -1,0 +1,3 @@
+3B emoji çizimleri: Microsoft Fluent Emoji (https://github.com/microsoft/fluentui-emoji), MIT lisansı (LICENSE-fluentui-emoji.txt).
+Bayraklar: Twemoji (https://github.com/jdecked/twemoji), CC BY 4.0, © Twitter, Inc ve diğer katkıcılar.
+Aile ve arkadaş görselleri Fluent kişi çizimlerinden birleştirildi.
