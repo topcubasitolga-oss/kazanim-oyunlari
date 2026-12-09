@@ -8,6 +8,7 @@
      g Başlık | Kategori A | Kategori B | 0:öğe | 1:öğe  gruplama (öğenin başındaki sayı kategori sırası)
      s Yönerge | birinci | ikinci | üçüncü                 sıralama (doğru sırayla yazılır)
      h Eşleştirme ipucu
+   Alt satıra geçmek için ¶ kullanılır.
    Her metne "~görsel" eklenebilir: "Elma~🍎". */
 const BANK = (function () {
   const M = Object.create(null);
@@ -15,7 +16,8 @@ const BANK = (function () {
   function put(key, e) { M[key] = Object.assign(M[key] || {}, e); return M[key]; }
   function gen(key, fn, fit, note) { const e = put(key, { gen: fn }); if (fit) { e.fit = FITS[fit] || fit; e.fitNote = note || e.fitNote || ""; } return e; }
   function mark(key, fit, note) { const e = put(key, {}); e.fit = FITS[fit] || fit; if (note) e.fitNote = note; return e; }
-  const opt = s => { s = s.trim(); const i = s.lastIndexOf("~"); return i > 0 ? [s.slice(0, i).trim(), s.slice(i + 1).trim()] : s; };
+  const nl = s => s.replace(/¶/g, "\n");
+  const opt = s => { s = nl(s.trim()); const i = s.lastIndexOf("~"); return i > 0 ? [s.slice(0, i).trim(), s.slice(i + 1).trim()] : s; };
   const pairOf = s => { const o = opt(s); return Array.isArray(o) ? o : [o, ""]; };
   function dsl(src) {
     let cur = null;
@@ -32,7 +34,7 @@ const BANK = (function () {
       }
       if (!cur) return;
       const f = rest.split("|").map(x => x.trim());
-      if (t === "q") cur.quiz.push({ q: f[0], e: f[1] || "", o: f.slice(2).filter(Boolean).map(opt) });
+      if (t === "q") cur.quiz.push({ q: nl(f[0]), e: nl(f[1] || ""), o: f.slice(2).filter(Boolean).map(opt) });
       else if (t === "p") cur.pairs.push([opt(f[0]), opt(f[1])]);
       else if (t === "g") {
         const c = [], i = [];
