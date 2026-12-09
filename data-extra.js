@@ -17,6 +17,10 @@
     { t: "Büyüme sırasına diz.", i: [["Bebek", "👶"], ["Çocuk", "🧒"], ["Yetişkin", "🧑"], ["Yaşlı", "🧓"]] }
   ]);
 
+})();
+
+// Matematik sıralama dizileri her açılışta yeniden üretilir.
+function MAT_EXTRA(MAT) {
   const R = n => Math.floor(Math.random() * n);
   const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const mat = code => MAT.areas.flatMap(a => a.outcomes || []).find(x => x.code === code);
@@ -53,4 +57,5 @@
     { t: "Sonucu küçük olandan büyüğe sırala.", i: [["6 − 4", ""], ["9 − 4", ""], ["4 + 4", ""], ["12 + 3", ""]] },
     { t: "Sonucu küçük olandan büyüğe sırala.", i: [["5 − 4", ""], ["2 + 2", ""], ["17 − 7", ""], ["11 + 6", ""]] }
   ];
-})();
+}
+MAT_EXTRA(MAT);

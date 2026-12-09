@@ -1,6 +1,6 @@
 // 1. sınıf Matematik havuzu. Sorular kurala göre üretilir; sınırlar öğretim programından alınmıştır:
 // sayılar 20'ye kadar, toplama eldesiz ve toplam en çok 20, çıkarma onluk bozmadan, ritmik sayma 100'e kadar.
-const MAT = (function () {
+const MAT_MAKE = function () {
   const R = n => Math.floor(Math.random() * n);
   const pick = a => a[R(a.length)];
   const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -186,5 +186,6 @@ const MAT = (function () {
     { name: "6. Tema: Nesnelerin Geometrisi (2)" },
     { name: "7. Tema: Veriye Dayalı Araştırma" }
   ] };
-})();
+};
+const MAT = MAT_MAKE();
 if (typeof module !== "undefined") module.exports = MAT;

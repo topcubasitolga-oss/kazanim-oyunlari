@@ -1,0 +1,30 @@
+{"id":"dkab","name":"Din Kültürü ve Ahlak Bilgisi","slug":"din-kulturu-ve-ahlak-bilgisi-dersi-temel-egitim","grades":[{"grade":4,"units":[
+{"title":"1. Ünite: Günlük Hayat ve Din","kavram":"hamt, haram, helal, selam, şükür","outs":[
+{"c":"DKAB.4.1.1","t":"Günlük hayatta kullanılan dinî ifadeleri ayırt edebilme","sb":[]},
+{"c":"DKAB.4.1.2","t":"İslam'ın temizliğe verdiği önemi müşahede edebilme","sb":[]},
+{"c":"DKAB.4.1.3","t":"Allah'a (cc) şükrün önemini hayatına yansıtabilme","sb":[]},
+{"c":"DKAB.4.1.4","t":"İslam'a göre helal ve sağlıklı beslenmenin önemi konusunda bilgi toplayabilme","sb":[]},
+{"c":"DKAB.4.1.5","t":"Sübhaneke duasını ve bu duanın anlamını okuyarak yorumlayabilme","sb":[]}]},
+{"title":"2. Ünite: Allah Sevgisi","kavram":"dua, şehadet, tevhit","outs":[
+{"c":"DKAB.4.2.1","t":"Allah'ın (cc) birliğini ve yüceliğini kavrayabilme","sb":[]},
+{"c":"DKAB.4.2.2","t":"Allah'ın (cc) kullarına olan sevgisini gözleme dayalı tahmin edebilme","sb":[]},
+{"c":"DKAB.4.2.3","t":"Dua etme ihtiyacı hakkında düşünebilme","sb":[]},
+{"c":"DKAB.4.2.4","t":"Kelimeitevhit ve kelimeişehadet hakkında bilgi toplayabilme","sb":[]},
+{"c":"DKAB.4.2.5","t":"Amentü duasını ve bu duanın anlamını okuyarak yorumlayabilme","sb":[]}]},
+{"title":"3. Ünite: Peygamberlerin Sevgisi","kavram":"peygamber, salavat","outs":[
+{"c":"DKAB.4.3.1","t":"Peygamberlerin çocuk sevgisiyle ilgili bilgi toplayabilme","sb":[]},
+{"c":"DKAB.4.3.2","t":"Peygamberlerin toplumlarına olan sevgisini yapılandırabilme","sb":[]},
+{"c":"DKAB.4.3.3","t":"Peygamberlerin çevre sevgisine ilişkin akıl yürütebilme","sb":[]},
+{"c":"DKAB.4.3.4","t":"Peygamberlerin çalışmayı sevdiğine dair çıkarım yapabilme","sb":[]},
+{"c":"DKAB.4.3.5","t":"Salli ve Barik dualarını ve bu duaların anlamlarını okuyarak yorumlayabilme","sb":[]}]},
+{"title":"4. Ünite: Ahlaki Değerlerimiz","kavram":"adalet, ahlak, sabır, yardımseverlik","outs":[
+{"c":"DKAB.4.4.1","t":"Adaletli davranmayı sorgulayabilme","sb":[]},
+{"c":"DKAB.4.4.2","t":"Sabır değerinin önemini yapılandırabilme","sb":[]},
+{"c":"DKAB.4.4.3","t":"Yardımseverliğin insan ilişkilerindeki rolünü ve önemini gözleme dayalı tahmin edebilme","sb":[]},
+{"c":"DKAB.4.4.4","t":"Fatiha suresini ve bu surenin anlamını okuyarak yorumlayabilme","sb":[]}]},
+{"title":"5. Ünite: Haklar ve Sorumluluklar","kavram":"hak, mahremiyet, sorumluluk","outs":[
+{"c":"DKAB.4.5.1","t":"Kişisel hakları sentezleyebilme","sb":[]},
+{"c":"DKAB.4.5.2","t":"Mahremiyet hakkını sorgulayabilme","sb":[]},
+{"c":"DKAB.4.5.3","t":"Allah'a (cc) karşı sorumluluklarını çözümleyebilme","sb":[]},
+{"c":"DKAB.4.5.4","t":"İnsanlara karşı sorumluluklarını özetleyebilme","sb":[]},
+{"c":"DKAB.4.5.5","t":"Rabbena dualarını ve bu duaların anlamlarını okuyarak yorumlayabilme","sb":[]}]}]}]}
