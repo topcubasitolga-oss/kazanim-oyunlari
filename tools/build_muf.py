@@ -16,6 +16,7 @@ def fix_title(t, eng):
     return ' '.join(out)
 def fix_text(t):
     t = re.sub(r'\s+', ' ', t.strip()).rstrip('.').strip()
+    t = re.sub(r'\s+[A-ZÇĞİÖŞÜ]{1,6}(\.[A-Za-z0-9]+){2,5}$', '', t)  # taramada yapışan sonraki kod
     return t
 S, SI = [], {}
 def sid(s):
@@ -37,7 +38,14 @@ for cid in ORDER:
         for u in g['units']:
             os_ = []
             for o in u['outs']:
-                os_.append([o['c'].strip().rstrip('.'), fix_text(o['t']), [sid(x) for x in o.get('sb', [])]])
+                t = re.sub(r'\s+', ' ', o['t'].strip())
+                m = re.search(r'\s([A-ZÇĞİÖŞÜ]{1,6}(?:\.[A-Za-z0-9]+){2,5})\.?\s+(\S.*)$', t)
+                if m:  # taramada iki çıktı birleşmiş: ayır
+                    os_.append([o['c'].strip().rstrip('.'), fix_text(t[:m.start()]), [sid(x) for x in o.get('sb', [])]])
+                    os_.append([m.group(1), fix_text(m.group(2)), []])
+                    n += 2
+                    continue
+                os_.append([o['c'].strip().rstrip('.'), fix_text(t), [sid(x) for x in o.get('sb', [])]])
                 n += 1
             us.append([fix_title(u['title'], eng), os_])
         gs.append([g['grade'], us])

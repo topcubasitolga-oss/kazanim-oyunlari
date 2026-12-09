@@ -105,8 +105,7 @@
       .concat(many(5, () => { const d = pick([2, 3, 4, 5, 10]); const up = R(2) > 0; const a = up ? ri(1, 30) : ri(40, 90); const v = [0, 1, 2, 3].map(i => up ? a + i * d : a - i * d);
         return { q: "Örüntünün kuralı nedir?", e: v.join(" · "), o: [dagit(d) + " " + (up ? "artıyor" : "azalıyor"), dagit(d) + " " + (up ? "azalıyor" : "artıyor"), dagit(d + 1) + " " + (up ? "artıyor" : "azalıyor")] }; }));
     if (level >= 2) quiz.push(...many(4, () => { const k = ri(2, 5), step = ri(2, 4); const v = [0, 1, 2].map(i => k + i * step); return { q: "Şekil örüntüsünde her adımda kare sayısı artıyor. 4. adımda kaç kare olur?", e: v.map(n => rep("🟦", n, 20)).join("  |  "), o: near(k + 3 * step, 1, 40, step).map(String) }; }));
-    const gi = [];
-    while (gi.length < 8) { const d = ri(2, 9), up = R(2) > 0, a = up ? ri(1, 20) : ri(40, 80); const v = [0, 1, 2, 3].map(i => up ? a + i * d : a - i * d).join("-"); if (!gi.some(x => x[0] === v)) gi.push([v, "", up ? 0 : 1]); }
+    const gi = bal(8, () => { const d = ri(2, 9), up = R(2) > 0, a = up ? ri(1, 20) : ri(40, 80); return [[0, 1, 2, 3].map(i => up ? a + i * d : a - i * d).join("-"), "", up ? 0 : 1]; });
     return { quiz,
       pairs: many(6, () => { const d = ri(2, 10), a = ri(1, 40); return P([a, a + d, a + 2 * d].join(", ") + ", ?", String(a + 3 * d)); }),
       pairHint: "Örüntüyü sıradaki sayıyla eşleştir.",

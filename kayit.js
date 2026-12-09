@@ -57,7 +57,7 @@ const BANK = (function () {
     const e = M[key];
     if (!e) return null;
     const o = { quiz: (e.quiz || []).slice(), pairs: (e.pairs || []).slice(), groups: (e.groups || []).slice(), orders: (e.orders || []).slice(),
-      pairHint: e.pairHint, fit: e.fit, fitNote: e.fitNote || "" };
+      pairHint: e.pairHint, fit: e.fit, fitNote: e.fitNote || "", lang: e.lang };
     if (e.gen) {
       let g = null;
       try { g = e.gen() || {}; } catch (err) { g = {}; if (window.console) console.error(key, err); }

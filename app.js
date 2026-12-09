@@ -21,7 +21,7 @@
   const norm = x => Array.isArray(x) ? { t: x[0], e: x[1] } : { t: x };
 
   /* ---------- ses ---------- */
-  let soundOn = true, actx = null;
+  let soundOn = true, actx = null, curLang = "tr";
   function beep(ok) {
     if (!soundOn) return;
     try {
@@ -39,12 +39,15 @@
     if (!soundOn) return;
     try {
       const s = window.speechSynthesis; if (!s) return;
-      text = String(text).replace(/−/g, " eksi ").replace(/\+/g, " artı ").replace(/=/g, " eşittir ").replace(/·/g, ", ").replace(/(^|\s)\?(\s|$)/g, " kaç ").replace(/\n/g, " ");
+      text = String(text);
+      // İngilizce içerikte Türkçe harf geçmeyen metinler İngilizce sesle okunur.
+      const en = curLang === "en" && !/[çğıöşüÇĞİÖŞÜ]/.test(text);
+      text = en ? text.replace(/\n/g, " ") : text.replace(/−/g, " eksi ").replace(/\+/g, " artı ").replace(/=/g, " eşittir ").replace(/·/g, ", ").replace(/(^|\s)\?(\s|$)/g, " kaç ").replace(/\n/g, " ");
       if (!/[\p{L}\p{N}]/u.test(text)) return;
       s.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "tr-TR"; u.rate = 0.9;
-      const v = s.getVoices().find(v => /^tr/i.test(v.lang)); if (v) u.voice = v;
+      u.lang = en ? "en-GB" : "tr-TR"; u.rate = en ? 0.85 : 0.9;
+      const v = s.getVoices().find(v => en ? /^en/i.test(v.lang) : /^tr/i.test(v.lang)); if (v) u.voice = v;
       s.speak(u);
     } catch (e) { /* seslendirme yoksa sessiz devam */ }
   }
@@ -54,6 +57,11 @@
   function clearAll() { while (T.length) { const id = T.pop(); clearTimeout(id); clearInterval(id); } if (onKey) { document.removeEventListener("keydown", onKey); onKey = null; } }
   function qeEl(e) {
     if (!e) return null;
+    if (e.length > 24 && /[a-zçğıöşü]{3,}/i.test(e)) {
+      const box = h("div.qe.text", e);
+      if (e.length > 70) box.prepend(h("button.listen.small", { type: "button", onclick: () => say(e) }, "🔊 Metni dinle"));
+      return box;
+    }
     const many = e.length > 8 || /\s/.test(e);
     if (/\d/.test(e)) return h("div.qe.expr", e);
     return many ? h("div.qe.many", e) : h("div.qe", { "aria-hidden": "true" }, e);
@@ -222,6 +230,7 @@
   }
   function showHome(focus) {
     hush();
+    curLang = "tr";
     writeHash();
     const gcourses = sel.grade ? COURSES.filter(c => c.grades.some(x => x.g === sel.grade)) : [];
     const course = gcourses.find(c => c.id === sel.course) || null;
@@ -326,6 +335,7 @@
   }
   function launch(g, o) {
     hush();
+    curLang = o.lang || "tr";
     shell(g, o, null, h("div.stage", h("div.startcard",
         mascot(),
         h("span.code", o.code),
@@ -807,5 +817,5 @@
   }
 
   readHash();
-  showHome();
+  showHome(sel.key ? "games" : undefined);
 })();

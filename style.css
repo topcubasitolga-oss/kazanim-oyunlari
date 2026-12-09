@@ -601,3 +601,11 @@ select { border: 2px solid var(--line); border-radius: 14px; min-height: 46px; f
   .ocode, .obadge { justify-self: start; }
   .chip.achip { max-width: none; flex: 1 1 100%; }
 }
+
+/* metin ve cümle kutusu (Türkçe okuma-dinleme) */
+.qe.text { font-family: var(--body); font-size: clamp(16px, 2.2vw, 19px); line-height: 1.5; font-weight: 700; letter-spacing: 0; text-align: left; white-space: pre-line; color: var(--ink); background: #fff; border: 2px dashed #D9D4BE; border-radius: 16px; padding: 12px 16px; max-width: 680px; margin: 0 auto 6px; }
+.qe.text::first-line { font-family: var(--display); }
+.q.slim .qe.text { font-size: 15px; padding: 8px 12px; }
+.qe.text .listen.small { display: block; min-height: 0; font-size: 13px; padding: 4px 12px; margin: 0 0 6px; }
+#games { scroll-margin-top: 96px; }
+@media (max-width: 640px) { #games { scroll-margin-top: 140px; } }
