@@ -44,6 +44,19 @@ Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, �
 | `tools/okunus.py` | Sayı, kesir, saat, birim, işlem ve kısaltmaların okunuşu |
 | `tools/gorsel_yap.py` | 3B çizim setini üretir |
 
+## Oyun testi
+
+`tools/oyun_testi.py` bütün oyunları gerçek dokunuşlarla baştan sona oynatır (Playwright gerekir; site yerelde bir sunucudan açılır):
+
+```
+python3 -m http.server 8765 &
+python3 tools/oyun_testi.py --url http://127.0.0.1:8765/index.html --boyut 768x1024 --her 1
+```
+
+Her ders-sınıftan öğrenme çıktısı seçer, 15 oyunun her birini başlatıp `tools/oyun_botu.js` ile oynar. Dokunmadan önce düğmenin
+üstünü başka bir öğenin kapatıp kapatmadığına, ekranda olup olmadığına bakar; sayfa hatalarını, yatay taşmayı, kesilen yazıları ve
+bitmeyen oyunları listeler. `--boyut 390x844` telefon, `1366x650` dizüstü için. `--parca 0/2` ve `1/2` ile iki parça paralel koşar.
+
 ## Seslendirme
 
 Oyunlardaki bütün cümleler (arayüz, oyun tanıtımları, sorular, seçenekler, kartlar) önceden seslendirilir; tarayıcının kendi sesine yalnızca listede olmayan bir metin için başvurulur.

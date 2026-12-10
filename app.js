@@ -18,10 +18,22 @@
   }
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const pick = (a, n) => shuffle(a).slice(0, n);
+  // Eş oyunlarında aynı yazı iki ayrı kartta görünmesin (ör. "4" hem bir çiftin solunda hem başka bir çiftin sağında).
+  function pickPairs(ps, n) {
+    const out = [], seen = new Set(), key = x => { const z = norm(x); return (z.t || "") + "|" + (z.e || ""); };
+    for (const p of shuffle(ps.slice())) {
+      const a = key(p[0]), b = key(p[1]);
+      if (a === b || seen.has(a) || seen.has(b)) continue;
+      out.push(p); seen.add(a); seen.add(b);
+      if (out.length >= n) break;
+    }
+    return out;
+  }
   const norm = x => Array.isArray(x) ? { t: x[0], e: x[1] } : { t: x };
 
   /* ---------- ses ---------- */
   let soundOn = true, actx = null, curLang = "tr";
+  try { soundOn = localStorage.getItem("ko-ses") !== "0"; } catch (e) {}
   function beep(ok) {
     if (!soundOn) return;
     try {
@@ -277,7 +289,9 @@
   /* ---------- üst çubuk ---------- */
   function topbar() {
     const snd = h("button.snd", { type: "button", "aria-pressed": String(soundOn), onclick: () => {
-      soundOn = !soundOn; if (!soundOn) hush();
+      // Yalnızca sesi durdur: oyunun zamanlayıcılarına dokunma (çark, köstebek, yarışma sürüyor olabilir).
+      soundOn = !soundOn; if (!soundOn) SES.stop();
+      try { localStorage.setItem("ko-ses", soundOn ? "1" : "0"); } catch (e) {}
       snd.setAttribute("aria-pressed", String(soundOn)); snd.textContent = soundOn ? "🔊 Ses açık" : "🔇 Ses kapalı";
     } }, soundOn ? "🔊 Ses açık" : "🔇 Ses kapalı");
     return h("header.top", h("div.brand", h("span.logo", { "aria-hidden": "true" }), h("span.wm", h("b", "kazanım"), h("i", "oyunları"))),
@@ -449,17 +463,20 @@
   }
 
   /* ---------- sahne ---------- */
+  // Tam ekran: tarayıcı izin vermiyorsa (iPhone, Claude'daki önizleme) düğme hiç gösterilmez.
+  const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   function fullscreen() {
     try {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else { const r = document.documentElement.requestFullscreen(); r && r.catch && r.catch(() => {}); }
+      const d = document, el = d.documentElement;
+      if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); r && r.catch && r.catch(() => {}); }
     } catch (e) {}
   }
   function playbar(g, o, dots) {
     return h("header.playbar",
-      h("button.back", { type: "button", onclick: () => showGames(o) }, "← Oyunlar"),
+      h("button.back", { type: "button", "aria-label": "Oyunlara dön", onclick: () => showGames(o) }, "←", h("span.bl", " Oyunlar")),
       h("div.ptitle", g.name), dots || null,
-      h("button.back.fs", { type: "button", "aria-label": "Tam ekran", onclick: fullscreen }, "⛶"));
+      canFull ? h("button.back.fs", { type: "button", "aria-label": "Tam ekran", onclick: fullscreen }, "⛶") : null);
   }
   function switcher(g, o) {
     return h("aside.switch", h("h3", "Şablonu değiştir"),
@@ -583,7 +600,7 @@
       opts.forEach((op, k) => {
         const lane = lanes[k];
         const b = h("button.balloon." + colors[k % 3], { type: "button",
-          style: "left:" + (4 + lane * 33) + "%;animation-duration:" + (9 + k * 1.7).toFixed(1) + "s;animation-delay:-" + (k * 3.1 + Math.random() * 2).toFixed(1) + "s",
+          style: "--lane:" + lane + ";animation-duration:" + (9 + k * 1.7).toFixed(1) + "s;animation-delay:-" + (k * 3.1 + Math.random() * 2).toFixed(1) + "s",
           onclick: () => {
             if (done) return;
             if (op.ok) { done = true; b.classList.add("pop"); beep(true); setTimeout(() => { if (!tried) score++; st.mark(i, !tried); i++; next(); }, 700); }
@@ -602,7 +619,7 @@
 
   /* ---------- 4. Eşleştir ---------- */
   function playMatch(g, o) {
-    const ps = pick(o.pairs, Math.min(5, o.pairs.length));
+    const ps = pickPairs(o.pairs, 5);
     const st = stage(g, o, ps.length);
     let sel = null, done = 0, miss = 0;
     function card(item, id, side) {
@@ -633,7 +650,7 @@
 
   /* ---------- 5. Hafıza Kartları ---------- */
   function playMemory(g, o) {
-    const ps = pick(o.pairs, Math.min(6, o.pairs.length));
+    const ps = pickPairs(o.pairs, 6);
     const st = stage(g, o, ps.length);
     let first = null, busy = false, found = 0, moves = 0;
     const cards = shuffle(ps.flatMap((p, i) => [Object.assign(norm(p[0]), { id: i }), Object.assign(norm(p[1]), { id: i })]));
@@ -671,7 +688,7 @@
     let i = 0, score = 0;
     const cardBox = h("div.gcardbox");
     const baskets = h("div.baskets");
-    let tried = false, lock = false;
+    let tried = false, lock = true;
     set.c.forEach((c, k) => {
       const b = h("button.basket.b" + k, { type: "button", onclick: () => {
         if (lock) return;
@@ -719,7 +736,9 @@
       const want = (360 - (k * seg + seg / 2)) % 360;
       rot = rot + 1080 + ((want - (rot % 360) + 360) % 360);
       wheel.style.transform = "rotate(" + rot + "deg)";
+      later(() => wheel.children[k].classList.add("pick"), 2650);   // gelen sayı bir an parlar
       later(() => {
+        wheel.children[k].classList.remove("pick");
         table.hidden = true; panel.hidden = false;
         askQuestion(panel, qs[k], ok => {
           if (ok) score++; st.mark(done, ok); done++;
@@ -727,7 +746,7 @@
           panel.hidden = true; table.hidden = false; busy = false; btn.disabled = false;
           if (done >= qs.length) finish(g, o, st.body, score, qs.length);
         });
-      }, 2700);
+      }, 3300);
     }
   }
 
@@ -776,7 +795,7 @@
 
   /* ---------- 10. Eşini Bul ---------- */
   function playFind(g, o) {
-    const ps = pick(o.pairs, Math.min(6, o.pairs.length));
+    const ps = pickPairs(o.pairs, 6);
     const st = stage(g, o, ps.length);
     const order = shuffle(ps.map((_, i) => i)); let n = 0, score = 0, tried = false, lock = false;
     const prompt = h("div.findprompt");
@@ -882,7 +901,7 @@
     const wall = (x, y) => x < 0 || y < 0 || x >= W || y >= H || MAP[y][x] === "#";
     const START = at("S"), SPOTS = [at("A"), at("B"), at("C")];
     let i = 0, score = 0, tried = false, lock = false, px, py, gx, gy, walk = 0, answers = [];
-    const qbar = h("div.q.slim"), maze = h("div.maze");
+    const qbar = h("div.q.slim"), maze = h("div.maze"), keyRow = h("div.mzkey", { hidden: "" });
     const cells = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = h("button.mz" + (MAP[y][x] === "#" ? ".wall" : ""), { type: "button", "aria-label": "Buraya yürü", onclick: () => goTo(x, y) }); cells.push(c); maze.append(c); }
     const pl = h("div.mzp"); pl.innerHTML = MASCOT; const gh = h("div.mzg", { "aria-hidden": "true" }, "👻");
@@ -900,8 +919,8 @@
       if (caught()) return true;
       const a = answers.find(z => z.x === px && z.y === py && !z.gone); if (!a) return false;
       walk++;
-      if (a.ok) { lock = true; beep(true); a.cell.classList.add("ok"); if (!tried) score++; st.mark(i, !tried); i++; later(ask, 900); }
-      else { tried = true; beep(false); a.gone = true; a.cell.classList.add("gone"); px = START[0]; py = START[1]; later(place, 250); }
+      if (a.ok) { lock = true; beep(true); a.cell.classList.add("ok"); if (a.chip) a.chip.classList.add("ok"); if (!tried) score++; st.mark(i, !tried); i++; later(ask, 900); }
+      else { tried = true; beep(false); a.gone = true; a.cell.classList.add("gone"); if (a.chip) { a.chip.classList.add("gone"); a.chip.disabled = true; } px = START[0]; py = START[1]; later(place, 250); }
       return true;
     }
     function goTo(tx, ty) {
@@ -915,13 +934,26 @@
       px = START[0]; py = START[1]; [gx, gy] = at("G");
       cells.forEach(c => { c.classList.remove("ans", "ok", "gone"); c.replaceChildren(); });
       const opts = shuffle(q.o.map((x, k) => Object.assign(norm(x), { ok: k === 0 })));
-      answers = opts.map((op, k) => { const [x, y] = SPOTS[k]; const cell = cells[y * W + x]; cell.classList.add("ans");
-        cell.append(...[op.e ? h("span.me", { "aria-hidden": "true" }, op.e) : null, h("span.mt" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t)].filter(Boolean));
-        return { x, y, ok: op.ok, cell, gone: false }; });
+      // Uzun cevaplar küçük hücreye sığmaz: hücrede harf (ve varsa resim), labirentin altında harfli cevap düğmeleri.
+      const put = long => {
+        keyRow.replaceChildren(); keyRow.hidden = !long;
+        answers = opts.map((op, k) => { const [x, y] = SPOTS[k]; const cell = cells[y * W + x]; cell.classList.add("ans"); cell.replaceChildren();
+          const L = "ABC"[k];
+          cell.append(...(long
+            ? [op.e ? h("span.me", { "aria-hidden": "true" }, op.e) : null, h("span.mzl", L)]
+            : [op.e ? h("span.me", { "aria-hidden": "true" }, op.e) : null, h("span.mt" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t)]).filter(Boolean));
+          const chip = long ? h("button.mzk", { type: "button", "aria-label": L + ": " + op.t, onclick: () => goTo(x, y) }, h("b", L), op.e ? h("span.me", { "aria-hidden": "true" }, op.e) : null, h("span.mt", op.t)) : null;
+          if (chip) keyRow.append(chip);
+          return { x, y, ok: op.ok, cell, chip, gone: false }; });
+      };
+      put(opts.some(op => op.t.length > 6));
+      // Ekran dar olduğu için kısa cevap da hücreye sığmadıysa harfli düzene geç.
+      if (keyRow.hidden && answers.some(a => a.cell.scrollHeight > a.cell.clientHeight + 2 || a.cell.scrollWidth > a.cell.clientWidth + 2 ||
+          [...a.cell.children].some(c => c.scrollHeight > c.clientHeight + 2 || c.scrollWidth > c.clientWidth + 2))) put(true);
       qbar.replaceChildren(...[qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")].filter(Boolean));
       place(); say([exprOf(q.e), q.q]); warm(readAll(q, opts));
     }
-    st.body.append(qbar, maze, h("p.hint", "Gitmek istediğin kareye dokun."));
+    st.body.append(qbar, maze, keyRow, h("p.hint", "Gitmek istediğin kareye dokun."));
     const gid = setInterval(() => {
       if (lock) return;
       const moves = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [gx + dx, gy + dy]).filter(([x, y]) => !wall(x, y) && !answers.some(a => a.x === x && a.y === y));
@@ -944,7 +976,7 @@
       let tried = false, done = false; const air = h("div.air"); const lanes = shuffle([0, 1, 2]);
       opts.forEach((op, k) => {
         const b = h("button.fruit", { type: "button",
-          style: "top:" + (4 + lanes[k] * 31) + "%;animation-duration:" + (10 + k * 2.2).toFixed(1) + "s;animation-delay:-" + (k * 3.4 + Math.random() * 2).toFixed(1) + "s",
+          style: "--lane:" + lanes[k] + ";animation-duration:" + (10 + k * 2.2).toFixed(1) + "s;animation-delay:-" + (k * 3.4 + Math.random() * 2).toFixed(1) + "s",
           onclick: () => {
             if (done) return;
             if (op.ok) { done = true; b.classList.add("pop"); beep(true); setTimeout(() => { if (!tried) score++; st.mark(i, !tried); i++; next(); }, 700); }
