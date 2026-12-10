@@ -237,14 +237,14 @@ p Övülmeye layık~✨ | Allah'ın sıfatı
 q Adalet ne demektir? | ⚖️ | Herkese hakkını vermek | Güçlü olanın kazanması | Arkadaşını kayırmak
 q Adaletli bir insan nasıl davranır? | 🤝 | Doğruyu söyler, kimseyi kayırmaz | Sadece kendini düşünür | Haksızlık yapar
 q Adaletiyle tanınan İslam halifesi kimdir? | 🏛️ | Hz. Ömer | Hz. Nuh | Hz. Yusuf
-q Oyunda kuralı herkese aynı uygulamak nedir? | 🎲 | Adaletli davranmak | Kayırmak | Haksızlık
+q Oyunda kuralı herkese aynı uygulamak nedir? | ⚖️ | Adaletli davranmak | Kayırmak | Haksızlık
 q Arkadaşının hakkını yemek nasıl bir davranıştır? | 🚫 | Kul hakkına girmek, haksızlık | Adalet | Yardımseverlik
 q Paylaşırken herkesin ihtiyacını düşünmek neyi gösterir? | 🍰 | Adaleti | Bencilliği | İlgisizliği
 q Haksızlık gördüğümüzde ne yaparız? | 🗣️ | Uygun şekilde doğruyu savunuruz | Seyirci kalırız | Haksızlığa katılırız
 p Adalet~⚖️ | Herkese hakkını vermek
 p Kul hakkı~🚫 | Başkasının hakkı
 p Hz. Ömer~🏛️ | Adaletiyle tanınır
-p Tarafsızlık~🎲 | Kayırmamak
+p Tarafsızlık~⚖️ | Kayırmamak
 p Doğruluk~🤞 | Adaletin temeli
 p Haksızlık~💔 | Adaletin zıddı
 g Adaletli mi? | Adaletli~⚖️ | Adaletsiz~🚫 | 0:Herkese eşit söz hakkı | 0:Hakkı sahibine vermek | 0:Kuralı herkese uygulamak | 0:Dinleyip karar vermek | 1:Arkadaşını kayırmak | 1:Başkasının hakkını almak | 1:Yalan söylemek | 1:Suçu başkasına atmak

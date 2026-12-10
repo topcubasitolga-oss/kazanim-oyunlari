@@ -40,7 +40,7 @@
     return shuf(out);
   }
   const NAMES = [["Ali", "Ali'nin"], ["Elif", "Elif'in"], ["Mert", "Mert'in"], ["Zeynep", "Zeynep'in"], ["Can", "Can'ın"], ["Ece", "Ece'nin"], ["Deniz", "Deniz'in"], ["Ayşe", "Ayşe'nin"], ["Emir", "Emir'in"], ["Defne", "Defne'nin"], ["Yusuf", "Yusuf'un"], ["Ela", "Ela'nın"], ["Kerem", "Kerem'in"], ["Arda", "Arda'nın"], ["Nil", "Nil'in"], ["Ömer", "Ömer'in"]];
-  const ITEMS = [["bilye", "bilyesi", "🔵"], ["kalem", "kalemi", "✏️"], ["kitap", "kitabı", "📘"], ["elma", "elması", "🍎"], ["çıkartma", "çıkartması", "⭐"], ["balon", "balonu", "🎈"], ["ceviz", "cevizi", "🌰"], ["kart", "kartı", "🃏"], ["kurabiye", "kurabiyesi", "🍪"], ["misket", "misketi", "🟢"]];
+  const ITEMS = [["bilye", "bilyesi", "🔵"], ["kalem", "kalemi", "✏️"], ["kitap", "kitabı", "📘"], ["elma", "elması", "🍎"], ["çıkartma", "çıkartması", "⭐"], ["balon", "balonu", "🎈"], ["ceviz", "cevizi", "🌰"], ["kart", "kartı", "📇"], ["kurabiye", "kurabiyesi", "🍪"], ["misket", "misketi", "🟢"]];
   const OPS = [["Toplama", "➕"], ["Çıkarma", "➖"], ["Çarpma", "✖️"], ["Bölme", "➗"]];
   const opQ = (q, k) => ({ q: q + " Hangi işlemle çözülür?", e: "🤔", o: [OPS[k]].concat(shuf(OPS.filter((_, i) => i !== k)).slice(0, 2)) });
 

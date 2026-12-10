@@ -52,7 +52,7 @@ g Temel hak mı? | Temel hak~⚖️ | Temel hak değil~❓ | 0:Yaşama hakkı | 
 q Eşitlik ne demektir? | ⚖️ | Herkesin haklar bakımından aynı değerde olması | Herkesin aynı boyda olması | Herkesin aynı şeyi sevmesi
 q Kanunlar karşısında kimler eşittir? | 🏛️ | Bütün vatandaşlar | Sadece yöneticiler | Sadece zenginler
 q Bir öğrenciye cinsiyeti yüzünden farklı davranmak nedir? | 🚫 | Ayrımcılık | Eşitlik | Adalet
-q Oyunlarda herkese eşit şans vermek için ne yaparız? | 🎲 | Kuralları herkese aynı uygularız | Arkadaşlarımızı kayırırız | Bazılarını dışlarız
+q Oyunlarda herkese eşit şans vermek için ne yaparız? | ⚽ | Kuralları herkese aynı uygularız | Arkadaşlarımızı kayırırız | Bazılarını dışlarız
 q Sınıfta söz hakkı nasıl dağıtılmalıdır? | ✋ | Herkese eşit şekilde | Sadece en çok konuşana | Sadece birine
 q Eşitliğe aykırı davranış hangisidir? | 💔 | Birini dili ya da görünüşü yüzünden dışlamak | Sırayla oynamak | Herkesi dinlemek
 q "Herkes kanun önünde eşittir." ilkesi nerede yazılıdır? | 📜 | Anayasada | Bir masal kitabında | Bir reklamda
@@ -60,7 +60,7 @@ p Eşitlik~⚖️ | Aynı haklar
 p Ayrımcılık~🚫 | Haksız farklı davranış
 p Anayasa~📜 | Eşitliği güvenceye alır
 p Söz hakkı~✋ | Herkese tanınır
-p Kurallar~🎲 | Herkese aynı uygulanır
+p Kurallar~📋 | Herkese aynı uygulanır
 p Saygı~🤝 | Farklılıklara değer vermek
 g Eşitliğe uygun mu? | Uygun~⚖️ | Aykırı~🚫 | 0:Herkese söz hakkı vermek | 0:Kuralları herkese aynı uygulamak | 0:Herkesi oyuna almak | 0:Sırayla görev vermek | 1:Arkadaşını kayırmak | 1:Birini görünüşü yüzünden dışlamak | 1:Sadece bir gruba izin vermek | 1:Farklı dil konuşanla alay etmek
 

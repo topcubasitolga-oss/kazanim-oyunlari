@@ -233,7 +233,7 @@
     { id: "kutu", name: "Kutuyu Aç", desc: "Bir kutu seç, içinden çıkan soruyu cevapla.", icon: "🎁", needs: "quiz", play: playBox },
     { id: "balon", name: "Balon Patlat", desc: "Doğru cevabı taşıyan balonu patlat.", icon: "🎈", needs: "quiz", play: playBalloon },
     { id: "esle", name: "Eşleştir", desc: "Birbirine uyan iki kartı bul.", icon: "🔗", needs: "pairs", play: playMatch },
-    { id: "hafiza", name: "Hafıza Kartları", desc: "Kartları çevir, eşini hatırla.", icon: "🃏", needs: "pairs", play: playMemory },
+    { id: "hafiza", name: "Hafıza Kartları", desc: "Kartları çevir, eşini hatırla.", icon: "🧠", needs: "pairs", play: playMemory },
     { id: "grup", name: "Grupla", desc: "Her kartı doğru sepete koy.", icon: "🧺", needs: "groups", play: playGroup },
     { id: "cark", name: "Çarkıfelek", desc: "Çarkı çevir, gelen soruyu cevapla.", icon: "🎡", needs: "quiz", play: playWheel },
     { id: "dy", name: "Doğru mu Yanlış mı", desc: "Verilen cevap doğru mu? Karar ver.", icon: "✅", needs: "quiz", play: playTrueFalse },
