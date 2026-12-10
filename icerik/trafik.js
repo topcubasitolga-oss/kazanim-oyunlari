@@ -46,7 +46,6 @@ p Mavi kare~🟦 | Bilgi
 p P~🅿️ | Park yeri
 p H~🏥 | Hastane
 g Uyarı mı, bilgi mi? | Tehlike uyarı levhası~⚠️ | Bilgi levhası~🟦 | 0:Okul geçidi | 0:Kaygan yol | 0:Yol çalışması | 0:Vahşi hayvan çıkabilir | 1:Park yeri | 1:Hastane | 1:Yaya geçidi | 1:Akaryakıt istasyonu
-s Levha gruplarını tehlikeden bilgiye sırala. | Dur levhası (sekizgen)~🛑 | Yasaklama levhası (daire)~⛔ | Uyarı levhası (üçgen)~⚠️ | Bilgi levhası (kare)~🟦
 
 #TG.4.1.4 k Kurallara uyma davranışı uygulamalı trafik eğitimiyle kazanılır; oyun doğru davranışı seçmeyi pekiştirir.
 q Yaya geçidi olmayan bir yerde karşıya geçmek gerekirse ne yaparız? | 👀 | Görüş alanı açık bir yerden, iyice bakarak geçeriz | Virajdan koşarak geçeriz | Park etmiş araçların arasından çıkarız

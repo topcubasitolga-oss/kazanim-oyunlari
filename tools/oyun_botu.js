@@ -147,7 +147,7 @@
           mark(row.querySelector('.tf.yes')); return { act: 'click' };
         }
         case 'kostebek': {
-          const lead = txt(S.querySelector('.lead')); const m = lead.match(/"(.+)"/); const target = m ? m[1] : '';
+          const lead = txt(S.querySelector('.lead')); const m = lead.match(/"([^"]+)"(?=[^"]*$)/); const target = m ? m[1] : '';
           const mole = [...S.querySelectorAll('.mole:not(:disabled)')].find(x => (k.cat[txt(x.querySelector('.mt'))] || new Set()).has(target));
           if (!mole) return { act: 'wait' }; mark(mole); return { act: 'click' };
         }

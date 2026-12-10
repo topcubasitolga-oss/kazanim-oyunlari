@@ -90,6 +90,7 @@ async def main():
     ap.add_argument("--hiz", type=float, default=0.25)
     ap.add_argument("--cikti", default="")
     ap.add_argument("--parca", default="0/1", help="i/n: çıktıların yalnızca bu parçası (paralel koşmak için)")
+    ap.add_argument("--anahtar", default="", help="yalnızca bu çıktılar (virgülle; ör. DKAB.4.1.1,T.D.2.3@5)")
     a = ap.parse_args()
     W, H = map(int, a.boyut.split("x"))
     async with async_playwright() as p:
@@ -105,6 +106,10 @@ async def main():
             ks.sort((p, q) => q[2] - p[2]);
             const step = Math.max(1, Math.floor(ks.length / her));
             for (let i = 0; i < her && i * step < ks.length; i++) { const z = ks[i * step]; out.push([id, g, z[0], z[1]]); } })); return out; }""", a.her)
+        if a.anahtar:
+            secim = await pg.evaluate("""(keys) => { const out = []; MUF.c.forEach(([id, n, gs]) => gs.forEach(([g, us]) => {
+                const seen = {}; us.forEach(u => u[1].forEach(o => { seen[o[0]] = (seen[o[0]] || 0) + 1; }));
+                us.forEach((u, ai) => u[1].forEach(o => { const k = seen[o[0]] > 1 ? o[0] + '@' + (ai + 1) : o[0]; if (keys.includes(k)) out.push([id, g, ai + 1, k]); })); })); return out; }""", a.anahtar.split(","))
         if a.ders:
             secim = [s for s in secim if s[0] in a.ders.split(",")]
         pi, pn = map(int, a.parca.split("/"))

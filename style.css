@@ -638,3 +638,16 @@ img.emo { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: 
   .playbar .dots i { width: 10px; height: 10px; }
 }
 @media (max-width: 620px) { .air { min-height: 470px; } .fruit { width: 170px; } .fr { font-size: 60px; } .plate .bt { font-size: 16px; } }
+
+/* Çıktıya uymayan şablonlar listede gösterilmez; nedenleri açılır notta. */
+.gamesbox .gamewrap { order: 6; display: grid; gap: 14px; }
+.gamewrap .games { margin-top: 4px; order: 1; }
+.gamewrap .gizli { order: 2; }
+.gizli { background: #fff; border: 2px dashed #E3DFCB; border-radius: 14px; padding: 8px 14px; color: var(--muted); }
+.gizli summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--ink); }
+.gizli ul { margin: 8px 0 4px; padding-left: 20px; }
+.gizli li { margin: 5px 0; font-size: 14px; line-height: 1.4; }
+.gizli li b { color: var(--ink); }
+/* Köstebek yönergesi: üstte grubun sorusu */
+.lead .lq { display: block; font-size: .78em; font-weight: 500; color: var(--muted); }
+.mole .mt.pics { white-space: pre; font-size: clamp(13px, 1.6vw, 20px); line-height: 1.12; padding: 3px 4px; }

@@ -18,6 +18,8 @@
   }
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const pick = (a, n) => shuffle(a).slice(0, n);
+  // Şablona uygun öğeler (uygunluk.js): ör. balonda yalnızca kısa cevaplı sorular, köstebekte kısa öğeler.
+  const use = (g, o) => UYGUN.items(g.id, o, o.grade);
   // Eş oyunlarında aynı yazı iki ayrı kartta görünmesin (ör. "4" hem bir çiftin solunda hem başka bir çiftin sağında).
   function pickPairs(ps, n) {
     const out = [], seen = new Set(), key = x => { const z = norm(x); return (z.t || "") + "|" + (z.e || ""); };
@@ -347,7 +349,10 @@
   function outcomeObj(x) {
     if (!cur || cur.key !== x.key) {
       const p = BANK.get(x.key) || { quiz: [], pairs: [], groups: [], orders: [], fit: null, fitNote: "" };
-      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb });
+      // Şablonların açık olup olmadığı çıktının bütün tohumlarına bakılarak belirlenir; liste her açılışta aynı kalır.
+      const raw = BANK.raw[x.key], pools = raw && raw.gen ? Array.from({ length: BANK.SEEDS }, (_, k) => BANK.get(x.key, k)) : [p];
+      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course,
+        uy: UYGUN.judge(pools, { course: x.course, grade: x.grade, text: x.text }) });
     }
     SES.area(x.course + "-" + x.grade + "-" + x.area);
     return cur;
@@ -367,16 +372,23 @@
     if (o.orders.length) parts.push(o.orders.length + " sıralama");
     return parts.join(" · ");
   }
+  const fits = o => GAMES.filter(g => o.uy && o.uy[g.id] && o.uy[g.id].ok);
   function gamesGrid(o) {
-    const box = h("div.games", GAMES.map(g => {
-      const ok = o[g.needs] && o[g.needs].length;
+    const on = fits(o), off = GAMES.filter(g => !on.includes(g));
+    const box = h("div.games", on.map(g => {
       const b = best[o.key + "|" + g.id] || 0;
-      return h("button.game." + g.id, { type: "button", disabled: ok ? null : "", onclick: () => launch(g, o) },
+      return h("button.game." + g.id, { type: "button", onclick: () => launch(g, o) },
         thumb(g.id),
-        h("span.ginfo", h("span.gname", g.name), h("span.gdesc", ok ? g.desc : "Bu çıktı için bu türde içerik yok.")),
+        h("span.ginfo", h("span.gname", g.name), h("span.gdesc", g.desc)),
         h("span.gstars", { "aria-label": "En iyi sonuç: " + b + " yıldız" }, starStr(b)));
     }));
-    return box;
+    if (!off.length) return box;
+    // Aynı nedenle gizlenen şablonlar tek satırda: "Eşleştir, Hafıza Kartları · Bu çıktıda eşleştirilecek kavram çifti yok."
+    const why = new Map();
+    off.forEach(g => { const w = o.uy[g.id].why; why.set(w, (why.get(w) || []).concat(g.name)); });
+    return h("div.gamewrap", box,
+      h("details.gizli", h("summary", "Bu çıktıya uymayan " + off.length + " şablon gösterilmiyor"),
+        h("ul", [...why].map(([w, names]) => h("li", h("b", names.join(", ")), " · ", w)))));
   }
   function showHome(focus) {
     hush();
@@ -441,7 +453,7 @@
           h("div.herotext",
             h("div.kicker", "Türkiye Yüzyılı Maarif Modeli · 1-4. sınıf"),
             h("h1", "Öğrenme çıktısını seç, ", h("em", "oyun hazır")),
-            h("p", "Sınıfını, dersini ve öğrenme çıktısını seç; 15 oyun şablonundan biriyle hemen başla."),
+            h("p", "Sınıfını, dersini ve öğrenme çıktısını seç; çıktıya uygun oyun şablonlarından biriyle hemen başla."),
             h("div.herostats", h("span", h("b", "12"), " ders"), h("span", h("b", String(ready)), " çıktı oyuna hazır"), h("span", h("b", "15"), " şablon"))))),
       h("div.band", { "aria-hidden": "true" }, h("div.bandin", [0, 1].map(() => h("span", "Bil Bakalım ★ Balon Patlat ★ Eşleştir ★ Hafıza Kartları ★ Çarkıfelek ★ Köstebek Vur ★ Labirent ★ Sırala ★ Uçan Meyve ★ Grupla ★ Yarışma ★ ")))),
       h("main.home",
@@ -480,8 +492,8 @@
   }
   function switcher(g, o) {
     return h("aside.switch", h("h3", "Şablonu değiştir"),
-      h("div.swlist", GAMES.map(x => { const ok = o[x.needs] && o[x.needs].length;
-        return h("button.sw" + (x.id === g.id ? ".on" : ""), { type: "button", disabled: ok ? null : "", "aria-current": x.id === g.id ? "true" : null, onclick: () => launch(x, o) }, thumb(x.id), h("span", x.name)); })));
+      h("div.swlist", fits(o).map(x =>
+        h("button.sw" + (x.id === g.id ? ".on" : ""), { type: "button", "aria-current": x.id === g.id ? "true" : null, onclick: () => launch(x, o) }, thumb(x.id), h("span", x.name)))));
   }
   function shell(g, o, dots, body) {
     app.replaceChildren(h("div.play", playbar(g, o, dots),
@@ -585,8 +597,7 @@
 
   /* ---------- 3. Balon Patlat ---------- */
   function playBalloon(g, o) {
-    const fits = o.quiz.filter(q => q.o.every(x => norm(x).t.length <= 24));
-    const qs = pick(fits.length >= 4 ? fits : o.quiz, 6);
+    const qs = pick(use(g, o), 6);
     const st = stage(g, o, qs.length);
     const colors = ["c1", "c2", "c3"];
     let i = 0, score = 0;
@@ -650,7 +661,7 @@
 
   /* ---------- 5. Hafıza Kartları ---------- */
   function playMemory(g, o) {
-    const ps = pickPairs(o.pairs, 6);
+    const ps = pickPairs(use(g, o), 6);
     const st = stage(g, o, ps.length);
     let first = null, busy = false, found = 0, moves = 0;
     const cards = shuffle(ps.flatMap((p, i) => [Object.assign(norm(p[0]), { id: i }), Object.assign(norm(p[1]), { id: i })]));
@@ -752,7 +763,7 @@
 
   /* ---------- 8. Doğru mu Yanlış mı ---------- */
   function playTrueFalse(g, o) {
-    const qs = pick(o.quiz, Math.min(8, o.quiz.length));
+    const pool = use(g, o), qs = pick(pool, Math.min(8, pool.length));
     const st = stage(g, o, qs.length);
     let i = 0, score = 0;
     (function next() {
@@ -777,7 +788,7 @@
 
   /* ---------- 9. Yarışma ---------- */
   function playShow(g, o) {
-    const qs = pick(o.quiz, Math.min(8, o.quiz.length));
+    const pool = use(g, o), qs = pick(pool, Math.min(8, pool.length));
     const st = stage(g, o, qs.length);
     const LIMIT = 20; let i = 0, lives = 3, points = 0, right = 0;
     const hud = h("div.hud"), area = h("div.boxpanel");
@@ -839,14 +850,18 @@
 
   /* ---------- 12. Köstebek Vur ---------- */
   function playMole(g, o) {
-    const set = pick(o.groups, 1)[0];
-    const target = Math.floor(Math.random() * 2);
+    const set = pick(use(g, o), 1)[0];
+    // Hedef kategori olumsuz adlı (… değil, Yok, Olmaz) olmasın: "Yalnızca 'Yok' olanlara dokun" kafa karıştırır.
+    const negc = c => /değil|^yok$|olmaz|olmayan|aykırı/i.test(c[0]);
+    const cand = [0, 1].filter(k => !negc(set.c[k]));
+    const target = cand.length === 1 ? cand[0] : Math.floor(Math.random() * 2);
     const st = stage(g, o, 8);
     const holes = []; const field = h("div.field");
     for (let k = 0; k < 6; k++) { const hole = h("div.hole", h("span.dirt")); holes.push(hole); field.append(hole); }
+    // Kategori adı tek başına anlamsız kalabilir ("Var", "Olur"): yönerge grubun sorusuyla birlikte verilir.
     const lead = "Yalnızca \"" + set.c[target][0] + "\" olanlara dokun.";
-    st.body.append(h("p.lead", set.c[target][1] + " " + lead), field);
-    say(lead);
+    st.body.append(h("p.lead", h("span.lq", set.t), " ", set.c[target][1] + " " + lead), field);
+    say([set.t, lead]);
     const TOTAL = 14; let shown = 0, targets = 0, hits = 0, wrong = 0, marks = 0;
     const good = shuffle(set.i.filter(x => x[2] === target)), bad = shuffle(set.i.filter(x => x[2] !== target));
     function pop() {
@@ -860,7 +875,9 @@
         if (isGood) { hits++; beep(true); m.classList.add("hit"); if (marks < 8) st.mark(marks++, true); }
         else { wrong++; beep(false); m.classList.add("miss"); if (marks < 8) st.mark(marks++, false); }
         later(() => m.remove(), 450);
-      } }, it[1] ? h("span.me", { "aria-hidden": "true" }, it[1]) : null, h("span.mt", it[0]));
+      } }, it[1] ? h("span.me", { "aria-hidden": "true" }, it[1]) : null,
+        // Satırlı resim (ör. beşli sıralar hâlinde yıldızlar) satır düzenini korur, köstebeğe sığacak boyutta gösterilir.
+        h("span.mt" + (/\n/.test(it[0]) && !/[\p{L}\p{N}]/u.test(it[0]) ? ".pics" : ""), it[0]));
       hole.append(m);
       later(() => m.remove(), 3200);
       later(pop, 1500);
@@ -894,8 +911,8 @@
   /* ---------- 14. Labirent ---------- */
   function playMaze(g, o) {
     const MAP = ["A..#..B", ".#...#.", "...S...", ".#...#.", "G..C..."], W = 7, H = 5;
-    const three = o.quiz.filter(q => q.o.every(x => norm(x).t.length <= 12));
-    const qs = pick(three.length >= 4 ? three : o.quiz, Math.min(5, o.quiz.length));
+    const okq = use(g, o), three = okq.filter(q => q.o.every(x => norm(x).t.length <= 12));
+    const qs = pick(three.length >= 4 ? three : okq, Math.min(5, okq.length));
     const st = stage(g, o, qs.length);
     const at = ch => { for (let y = 0; y < H; y++) { const x = MAP[y].indexOf(ch); if (x >= 0) return [x, y]; } };
     const wall = (x, y) => x < 0 || y < 0 || x >= W || y >= H || MAP[y][x] === "#";
@@ -966,8 +983,7 @@
 
   /* ---------- 15. Uçan Meyve ---------- */
   function playFruit(g, o) {
-    const fits = o.quiz.filter(q => q.o.every(x => norm(x).t.length <= 20));
-    const qs = pick(fits.length >= 4 ? fits : o.quiz, 6);
+    const qs = pick(use(g, o), 6);
     const st = stage(g, o, qs.length);
     const FR = ["🍎", "🍊", "🍐"]; let i = 0, score = 0;
     (function next() {

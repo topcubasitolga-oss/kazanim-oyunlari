@@ -120,7 +120,6 @@ p Sofra~🍽️ | Kurmaya yardım etmek
 p Çanta~🎒 | Hazırlamak
 p Kirli çorap~🧦 | Sepete atmak
 g Kim yapar? | Ben yapabilirim~🧒 | Büyükler yapar~🧑 | 0:Oyuncak toplamak~🧸 | 0:Çantamı hazırlamak~🎒 | 0:Yatağımı düzeltmek~🛏️ | 0:Çiçek sulamak~🪴 | 1:Araba sürmek~🚗 | 1:Ocakta yemek pişirmek~🍳 | 1:Fatura ödemek~🧾 | 1:Elektrik tamir etmek~🔌
-s Okul çantası hazırlama sırası | Ders programına bakarım~📅 | Kitap ve defterlerimi koyarım~📚 | Kalem kutumu koyarım~✏️ | Çantamı kapı yanına bırakırım~🎒
 
 #HB.1.4.1 u
 q Ülkemizin adı nedir? | 🇹🇷 | Türkiye | İtalya | Japonya
@@ -330,7 +329,6 @@ p Plan~📋 | Yapılacakların sırası
 p Dinlenme~😌 | Yorgunluğu giderir
 p Hazırlık~🎒 | Akşamdan çanta
 g Planlı mı, plansız mı? | Planlı~📅 | Plansız~🌀 | 0:Çantasını akşamdan hazırlamak | 0:Ödevini zamanında yapmak | 0:Erken yatmak için saat kurmak | 0:Yapılacaklar listesi yazmak | 1:Ödevi son dakikaya bırakmak | 1:Sabah kitabını aramak | 1:Okula geç kalmak | 1:Ne yapacağını bilmemek
-s Okul sonrası planını sırala. | Eve gelip dinlenirim~🏠 | Ödevimi yaparım~📝 | Oyun oynarım~⚽ | Çantamı hazırlarım~🎒 | Uyurum~😴
 
 #HB.2.1.2 k İletişim sınıfta uygulamayla gelişir; oyun etkili iletişim kurallarını tanımayı destekler.
 q Arkadaşın konuşurken ne yaparsın? | 👂 | Göz teması kurup dinlerim | Sözünü keserim | Başka yere bakarım
@@ -920,7 +918,6 @@ p Yön oku~🧭 | Kuzeyi gösterir
 p Kuş bakışı~🐦 | Yukarıdan görünüş
 p Konum~📍 | Bir yerin bulunduğu yer
 p Açıklama kutusu~📋 | Sembollerin anlamı
-s Kroki çizme sırası | Çizeceğim yeri belirlerim~🔍 | Yön okunu çizerim~🧭 | Yapıları sembollerle çizerim~🏠 | Açıklama kutusu eklerim~📋
 
 #HB.3.5.3 u
 q Deprem öncesinde ne yapılır? | 🎒 | Deprem çantası hazırlanır | Çök, kapan, tutun yapılır | Enkaza girilir

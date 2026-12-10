@@ -27,7 +27,7 @@ for s in scripts:
     parts.append('<script>\n' + t + '\n</script>')
 head = idx.split('<link rel="stylesheet"')[0]
 if 'claude:search' not in head:
-    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; on beş oyun şablonundan biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Sesli okuma ve 3B çizimli kartlar içerir.">', 1)
+    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun oyun şablonlarından biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Sesli okuma ve 3B çizimli kartlar içerir.">', 1)
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
 (out / 'index.html').write_text(html)
 print(out / 'index.html', len(html.encode()) // 1024, 'KB', len(scripts), 'betik;', len(emo_files), 'çizim demeti', sum((out / f).stat().st_size for f in emo_files) // 1024, 'KB')

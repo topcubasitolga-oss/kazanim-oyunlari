@@ -1,6 +1,6 @@
 # Kazanım Oyunları
 
-Türkiye Yüzyılı Maarif Modeli öğrenme çıktılarına göre hazırlanmış, sesli ve görselli ilkokul oyunları. Öğretmen sınıfı, dersi, temayı ya da öğrenme alanını ve öğrenme çıktısını seçer; ardından 15 oyun şablonundan birini açar (WordWall mantığı).
+Türkiye Yüzyılı Maarif Modeli öğrenme çıktılarına göre hazırlanmış, sesli ve görselli ilkokul oyunları. Öğretmen sınıfı, dersi, temayı ya da öğrenme alanını ve öğrenme çıktısını seçer; ardından o çıktıya uygun oyun şablonlarından birini açar (WordWall mantığı; 15 şablon var, her çıktıda yalnızca uyanlar gösterilir).
 
 **Durum:** taslak. Sorular öğretim programına göre hazırlandı ya da kurala göre üretiliyor; yayından önce uzman ekip onayından geçecek.
 
@@ -26,6 +26,20 @@ Bağlantılar paylaşılabilir: `#/sınıf/ders/tema/çıktı` (ör. `#/2/matema
 
 Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, Çarkıfelek, Doğru mu Yanlış mı, Yarışma, Eşini Bul, Bilgi Kartları, Köstebek Vur, Sırala, Labirent, Uçan Meyve.
 
+### Şablon uygunluğu
+
+Her öğrenme çıktısında yalnızca içeriğine uyan şablonlar açılır (`uygunluk.js`); gizlenenler çıktı sayfasında nedenleriyle listelenir. Karar çıktının bütün tohumlarındaki havuzlara bakılarak verilir, oyunlar da yalnızca kurala uyan soru ve öğeleri kullanır.
+
+- **İçerik yoksa açılmaz.** Eşleştirme oyunları kavram çifti, Grupla ve Köstebek gruplama, Sırala doğal bir sıralama ister. İçerik üreteçleri ilgisiz dolgu koymaz: Türkçede eş/zıt anlamlı sözcük, sözcük-resim, hece ve cümle kurma içerikleri yalnızca süreç bileşenleri bunu istiyorsa eklenir; İngilizcede sözcük-resim eşleri dinleme, sesletim, okuma ve sözcük çıktılarında, sınıflama L3, R3 ve V1'de, cümle kurma G, W ve S3-S5'te, sıralı sözcükler (günler, aylar) V1'de kullanılır. Tek doğru sırası olmayan sıralamalar (çanta hazırlama, okul sonrası planı, kroki çizimi, levha grupları) kaldırıldı.
+- **Balon Patlat, Uçan Meyve, Labirent** kısa cevaplı (24/20 karakter) ve okuma metinsiz sorularla oynanır.
+- **Yarışma** süreli olduğu için okuma metinli sorular ve sınıf düzeyine göre uzun sorular (soru ve seçenekler toplamı 1. sınıfta 80, 4. sınıfta 140 karakteri geçen) girmez.
+- **Doğru mu Yanlış mı** olumsuz kurulu soruları (…değildir?, yanlış yazılmıştır) kullanmaz.
+- **Hafıza Kartları** kısa kartlarla oynanır (1. sınıfta 12, 4. sınıfta 20 karakter; resimli kartta biraz daha uzun); yanlış yazılış içeren eşler hafıza oyununa girmez.
+- **Köstebek Vur** üç saniyede tanınacak kısa öğeler ister; işlem gerektiren öğeler (ör. 27 + 15) girmez. Yönergede grubun sorusu da okunur, hedef olumsuz adlı kategori (Yok, Olmaz, … değil) olmaz.
+- **Saygı:** Din Kültürü çıktılarında vurma, patlatma, yakalama oyunları (Köstebek, Balon, Uçan Meyve); İstiklâl Marşı, Atatürk ve bayrakla ilgili çıktılarda Köstebek kullanılmaz.
+
+Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli şablonlarını nedenleriyle yazar.
+
 ## Dosyalar
 
 | Dosya | İçerik |
@@ -36,7 +50,9 @@ Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, �
 | `data*.js` | 1. sınıf pilot havuzları (Hayat Bilgisi Ben ve Okulum, Matematik 1. ve 4. tema) |
 | `app.js`, `style.css`, `assets.js` | Uygulama, görünüm, görseller |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
+| `uygunluk.js` | Şablon uygunluğu: hangi çıktıda hangi şablonun açılacağı ve oyunlara giren öğeler |
 | `tools/check.js` | Bütün havuzları üretip denetler: `node tools/check.js` |
+| `tools/uygunluk_rapor.js` | Çıktı başına açık ve gizli şablonları nedenleriyle listeler (CSV) |
 | `tools/tek_dosya.py` | Siteyi Claude artifact'ı için tek sayfaya toplar (çizimler `emo-*.js` demetlerinde) |
 | `ses.js`, `ses/` | Hazır seslendirme: `ses/p/<paket>.mp3` sesler, `ses/i/<tema>.json` dizinler |
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |

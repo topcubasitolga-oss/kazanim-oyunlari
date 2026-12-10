@@ -81,7 +81,11 @@
     for (let t = 0; t < 40; t++) { const x = shuf(ws); if (x[0] !== ws[0] && x[x.length - 1] !== ws[ws.length - 1]) return x.join(" ") + end; }
     return ws.slice().reverse().join(" ") + end;
   }
-  function build(th, skill) {
+  /* Beceriye göre havuz: sözcük-resim eşleri dinleme, sesletim, okuma ve sözcük çalışmasında; sınıflama (gruplar) programın
+     sınıflama istediği dinleme/okuma 3 ve sözcük çıktısında; cümle kurma sıralaması dil yapısı, yazma ve konuşmanın kurma
+     aşamalarında (S3-S5); temanın sıralı sözcükleri (günler, aylar...) sözcük çıktısında kullanılır. */
+  function build(th, sk) {
+    const skill = sk[0], no = +sk.slice(1) || 0;
     const W = th.w.filter((x, i, A) => A.findIndex(y => y[1] === x[1]) === i);
     const others = (w, n, key) => shuf(W.filter(x => x[key] !== w[key])).slice(0, n);
     const vocab = n => many(n, () => { const w = pick(W); return { q: "What is this?", e: w[1], o: [w[0]].concat(others(w, 2, 0).map(x => x[0])) }; });
@@ -94,10 +98,13 @@
     const mix = { L: [listen(8), vocab(4)], P: [initial(8), listen(4)], R: [read(8), phrase(4)], V: [vocab(8), listen(4)], G: [sentence(6), phrase(5)], W: [spell(8), sentence(4)], S: [phrase(8), vocab(4)] }[skill] || [vocab(8)];
     const quiz = mix[0].concat(mix[1]);
     const c0 = shuf(W.filter(x => x[2] === 0)).slice(0, 4), c1 = shuf(W.filter(x => x[2] === 1)).slice(0, 4);
-    const orders = th.s.map(s => ({ t: "Put the words in order to make a sentence.", i: s.replace(/[.?!]$/, "").split(" ").map(x => [x, ""]) }));
-    if (th.ord) orders.unshift({ t: th.ord[0], i: th.ord[1].map(x => [x, ""]) });
-    return { quiz, pairs: shuf(W).slice(0, 6).map(w => [w[0], w[1]]), pairHint: "Match the word with the picture.",
-      groups: c0.length >= 2 && c1.length >= 2 ? [{ t: th.c[0][0] + " or " + th.c[1][0] + "?", c: th.c, i: c0.map(x => [x[0], x[1], 0]).concat(c1.map(x => [x[0], x[1], 1])) }] : [],
+    const sent = "GW".includes(skill) || (skill === "S" && no >= 3 && no <= 5);
+    const orders = sent ? th.s.map(s => ({ t: "Put the words in order to make a sentence.", i: s.replace(/[.?!]$/, "").split(" ").map(x => [x, ""]) })) : [];
+    if (th.ord && skill === "V") orders.unshift({ t: th.ord[0], i: th.ord[1].map(x => [x, ""]) });
+    const pairs = "LPRV".includes(skill) ? shuf(W).slice(0, 6).map(w => [w[0], w[1]]) : [];
+    const sort = skill === "V" || ((skill === "L" || skill === "R") && no === 3);
+    return { quiz, pairs, pairHint: pairs.length ? "Match the word with the picture." : "",
+      groups: sort && c0.length >= 2 && c1.length >= 2 ? [{ t: th.c[0][0] + " or " + th.c[1][0] + "?", c: th.c, i: c0.map(x => [x[0], x[1], 0]).concat(c1.map(x => [x[0], x[1], 1])) }] : [],
       orders: orders.filter(o => o.i.length >= 3 && new Set(o.i.map(x => x[0])).size === o.i.length) };
   }
   const NOTE = {
@@ -107,16 +114,20 @@
     V: "Sözcük çalışması: temanın hedef sözcükleri resimlerle çalışılır.",
     G: "Dil yapısı çalışması: cümle kurma ve kalıpları kullanmayı destekler.",
     W: "Yazma sınıfta defterde yapılmalı; oyun yazım ve cümle kurmayı destekler.",
+    L4: "Dinlediklerine ilişkin duygu ve düşünceleri aktarma sınıfta sözlü yapılmalı; oyun temanın sözcük ve kalıplarını tanımayı destekler.",
+    R4: "Okuduklarına ilişkin duygu ve düşünceleri aktarma sınıfta yapılmalı; oyun temanın sözcük ve kalıplarını okumayı destekler.",
     S: "Konuşma sınıfta sözlü yapılmalı; oyun kalıp ifadeleri tanımayı destekler."
   };
   Object.keys(T).forEach(k => {
     const [g, t] = k.split(".");
     ["L1", "L2", "L3", "L4", "P1", "R1", "R2", "R3", "R4", "V1", "G1", "W1", "W2", "W3", "W4", "W5", "W6", "S1", "S2", "S3", "S4", "S5", "S6"].forEach(sk => {
       const code = "ENG." + g + "." + t + "." + sk, s = sk[0];
-      BANK.gen(code, () => build(T[k], s), s === "W" || s === "S" ? "k" : "u", NOTE[s]);
+      // Yazma, konuşma ve duygu-düşünce aktarma (L4, R4) üretim becerisidir: oyun yalnızca dil bilgisini destekler.
+      const part = s === "W" || s === "S" || sk === "L4" || sk === "R4";
+      BANK.gen(code, () => build(T[k], sk), part ? "k" : "u", NOTE[sk] || NOTE[s]);
       BANK.put(code, { lang: "en" });
     });
   });
   // Programda yazım hatasıyla geçen kod
-  BANK.gen("ENG.4.3.W.6", () => build(T["4.3"], "W"), "k", NOTE.W); BANK.put("ENG.4.3.W.6", { lang: "en" });
+  BANK.gen("ENG.4.3.W.6", () => build(T["4.3"], "W6"), "k", NOTE.W); BANK.put("ENG.4.3.W.6", { lang: "en" });
 })();

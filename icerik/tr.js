@@ -101,6 +101,24 @@
       orders: [1, 2, 3].map(() => { let s; for (let t = 0; t < 30; t++) { s = shuf(pool).slice(0, 4); if (new Set(s.map(x => x[0])).size === 4) break; } return { t: "Sözcükleri sözlükteki sırasına diz.", i: trSort(s).map(x => [x, ""]) }; }) };
   }
   const HATA = [["herkez", "herkes"], ["yalnış", "yanlış"], ["yanlız", "yalnız"], ["şöför", "şoför"], ["süpriz", "sürpriz"], ["klavuz", "kılavuz"], ["meyva", "meyve"], ["pantalon", "pantolon"], ["egzos", "egzoz"], ["traş", "tıraş"]];
+  /* "de" ve "ki": bağlaç ayrı, ek bitişik yazılır. Her satır: [doğru yazılış, yanlış yazılış] */
+  const DEKI = [["Ben de seninle geleceğim.", "Bende seninle geleceğim."], ["Kardeşim de okula başladı.", "Kardeşimde okula başladı."],
+    ["Sen de bizimle oyna.", "Sende bizimle oyna."], ["Kitabım masada duruyor.", "Kitabım masa da duruyor."],
+    ["Annem bizi parkta bekliyor.", "Annem bizi park ta bekliyor."], ["Kedi kapının önünde uyuyor.", "Kedi kapının önün de uyuyor."],
+    ["Biliyorum ki başaracaksın.", "Biliyorumki başaracaksın."], ["Duydum ki yarın kar yağacakmış.", "Duydumki yarın kar yağacakmış."],
+    ["Bahçedeki çiçekler açtı.", "Bahçede ki çiçekler açtı."], ["Yarınki gezi çok eğlenceli olacak.", "Yarın ki gezi çok eğlenceli olacak."]];
+  const DEKI_ANLAM = [
+    Q("\"Ali de geldi.\" cümlesinde \"de\" cümleye hangi anlamı katar?", "🧩", "Başkalarıyla birlikte Ali'nin de geldiğini", ["Ali'nin geldiği yeri", "Ali'nin gelmediğini"]),
+    Q("Hangi cümlede \"de\" \"bile, dahi\" anlamında kullanılmıştır?", "🧩", "Bu soruyu küçük kardeşim de çözer.", ["Kitabım çantada duruyor.", "Annem evde bekliyor."]),
+    Q("Hangi cümlede \"ki\" bağlacı vardır?", "🧩", "Duydum ki yarın kar yağacakmış.", ["Evdeki kedi uyuyor.", "Bugünkü ders çok güzeldi."]),
+    Q("\"Sen de gel.\" cümlesinden \"de\" çıkarılırsa ne değişir?", "🧩", "Başkalarıyla birlikte gelme anlamı kaybolur", ["Cümlenin zamanı değişir", "Hiçbir şey değişmez"])];
+  function dekiBlok(fam) {
+    const yaz = many(6, () => { const i = R(DEKI.length); const w = shuf(DEKI.filter((_, k) => k !== i)).slice(0, 2).map(x => x[1]); return { q: "Hangi cümle doğru yazılmıştır?", e: "✍️", o: [DEKI[i][0]].concat(w) }; });
+    return { quiz: fam === "O" ? DEKI_ANLAM.concat(yaz.slice(0, 3)) : yaz,
+      groups: [{ t: "Bağlaç mı, ek mi?", c: [["Bağlaç (ayrı yazılır)", "↔️"], ["Ek (bitişik yazılır)", "🔗"]],
+        i: [["Ben de", "", 0], ["Annem de", "", 0], ["Sen de gel", "", 0], ["Duydum ki", "", 0], ["Biliyorum ki", "", 0], ["Yarın da", "", 0],
+          ["Evde", "", 1], ["Okulda", "", 1], ["Bahçedeki", "", 1], ["Yarınki", "", 1], ["Masada", "", 1], ["Parkta", "", 1]] }] };
+  }
   function hataBlok(n) { return { quiz: many(n, () => { const h = pick(HATA); const d = shuf(HATA.filter(x => x !== h)).slice(0, 2).map(x => x[1]); return { q: "Hangi sözcük yanlış yazılmıştır?", e: "🔎", o: [h[0]].concat(d) }; }), pairs: shuf(HATA).slice(0, 6), pairHint: "Yanlış yazılışı doğrusuyla eşleştir." }; }
 
   /* ---------- davranış ve kurallar ---------- */
@@ -182,6 +200,7 @@
     if (/neden sonuç|neden-sonuç/.test(t)) add("ns");
     if (/anlamını bilmediği|sözlük/.test(t)) add("alfa");
     if (/hatalarını|hataları/.test(t) && fam === "Y") add("hata");
+    if (/"de" ve "ki"|bağlaç/.test(t)) add("deki");
     const m = { konu: /konu/.test(t), baslik: /başlık/.test(t), tahmin: /tahmin/.test(t), af: /ana fikir/.test(t), ad: /ana duygu/.test(t), sira: /oluş sırası|olayları sıra|sırasına|olay/.test(t), soru: /soru|olay|karakter|kahraman|yer|zaman|5n1k|anlam oluştur|çözümle|metni anlatır|yönerge/.test(t) || fam === "O" || fam === "D" };
     if (MT[g + "." + th] && (m.konu || m.baslik || m.tahmin || m.af || m.ad || m.soru)) add("metin", m);
     if (/cümle/.test(t) && (fam === "Y" || fam === "K")) add("cumle");
@@ -189,7 +208,11 @@
     if (fam === "K") add("kural", "konusma");
     if (fam === "O" && (n === 1 || n === 4 || n === 5)) add("kural", "okuma");
     if (fam === "Y" && (n === 1 || n === 3 || n === 4)) add("kural", "yazma");
-    return { fam, n, ilk, B };
+    // Eksik havuzu tamamlamak için yalnızca süreç bileşenleriyle ilgili içerik kullanılır:
+    // fon: 1. sınıfta ses, harf, hece ya da sözcük çalışması; soz: sözcüğü anlamına uygun kullanma ya da anlamını tahmin etme.
+    const fon = g === 1 && /hece|harf|sembol|sözcük|ses(?!\s*(?:düzey|ton))/.test(t);
+    const soz = /sözcük(?:leri|ler)?\s+(?:yerinde|anlamına)|sözcüğün anlamına|anlamını bilmediği|sözcüklerin anlam/.test(t);
+    return { fam, n, ilk, B, fon, soz, hece: /hece/.test(t) };
   }
   function make(code, g, th, sbText, text) {
     const P = plan(code, g, th, sbText, text);
@@ -199,6 +222,7 @@
       if (k === "deyim") return anlamBlok(DEYIM, "deyimi", 6); if (k === "ata") return anlamBlok(ATA, "atasözü", 6);
       if (k === "mecaz") return mecazBlok(5, g); if (k === "pek") return pekBlok(5); if (k === "benz") return benzBlok(4);
       if (k === "nokta") return noktaBlok(5, g); if (k === "bh") return bhBlok(4); if (k === "kis") return kisBlok(5);
+      if (k === "deki") return dekiBlok(P.fam);
       if (k === "ns") return nsBlok(4); if (k === "alfa") return alfaBlok(5); if (k === "hata") return hataBlok(5);
       if (k === "metin") return metinBlok(g + "." + th, x); if (k === "cumle") return cumleBlok(g);
       if (k === "kural") return kuralBlok(x, 5);
@@ -206,12 +230,16 @@
     }).filter(Boolean);
     const out = { quiz: [], pairs: [], groups: [], orders: [], pairHint: "" };
     parts.forEach(p => { out.quiz.push(...(p.quiz || [])); out.groups.push(...(p.groups || [])); out.orders.push(...(p.orders || [])); if (!out.pairs.length && p.pairs && p.pairs.length >= 4) { out.pairs = p.pairs; out.pairHint = p.pairHint; } });
-    // eksikleri tamamla: 1. sınıfta sözcük-resim, üst sınıflarda eş ve zıt anlamlı sözcükler
-    if (out.quiz.length < 8 && !P.B.some(b => b[0] === "kural")) out.quiz.push(...kuralBlok({ D: "dinleme", K: "konusma", O: "okuma", Y: "yazma" }[P.fam] || "okuma", 4).quiz);
-    if (out.quiz.length < 8) { const f = g === 1 ? sesBlok({ sozcuk: true, ilk: true, hece: true }) : (g >= 3 ? esBlok(5) : zitBlok(5)); out.quiz.push(...f.quiz); }
-    if (!out.pairs.length) { const f = g === 1 ? sesBlok({}) : (th % 2 ? zitBlok(1) : esBlok(1)); out.pairs = f.pairs; out.pairHint = f.pairHint; }
-    if (!out.groups.length) out.groups = g === 1 ? sesBlok({ hece: true }).groups : [relGroup()];
-    if (!out.orders.length) out.orders = g === 1 && th <= 4 ? sesBlok({}).orders : cumleBlok(g).orders;
+    // Eksikler yalnızca çıktıyla ilgili içerikle tamamlanır. İlgisi olmayan dolgu konmaz (ör. dinleme kurallarına eş anlamlı
+    // sözcük gruplaması, okuduğunu anlamaya cümle kurma sıralaması); o zaman o türdeki şablonlar bu çıktıda açılmaz.
+    if (out.quiz.length < 8 && P.fam === "Y" && P.n === 5 && !P.B.some(b => b[0] === "kural")) out.quiz.push(...kuralBlok("yazma", 4).quiz);
+    const F = P.fon ? sesBlok({ sozcuk: true, ilk: !P.hece, hece: P.hece }) : P.soz ? (g >= 3 ? esBlok(5) : zitBlok(5)) : null;
+    if (F) {
+      if (out.quiz.length < 8) out.quiz.push(...F.quiz);
+      if (!out.pairs.length) { out.pairs = F.pairs; out.pairHint = F.pairHint; }
+      if (!out.groups.length) out.groups = F.groups || [];
+      if (!out.orders.length && P.fon && P.hece) out.orders = F.orders;
+    }
     return out;
   }
   const NOTE = {
@@ -229,8 +257,10 @@
       const sbText = sb.map(i => MUF.s[i]).join(" ");
       const P = plan(code, g, ui + 1, sbText, text);
       const fitU = (P.fam === "D" || P.fam === "O") && P.n >= 2 && P.n <= 3 || (P.ilk && (P.fam === "O" && P.n === 1));
+      // Süreç bileşenleri yalnızca üretim (görüş yazma, görsellerle sunma) içeriyorsa oyunla desteklenecek bilgi yoktur.
+      if (!P.B.length && !P.fon && !P.soz && !(P.fam === "Y" && P.n === 5)) { BANK.mark(key, "d", "Bu temadaki süreç bileşenleri görüş yazma ve yazıyı görsellerle sunma gibi üretim becerileridir; sınıfta yazma etkinliğiyle çalışılır."); return; }
       BANK.gen(key, () => make(code, g, ui + 1, sbText, text), fitU ? "u" : "k", fitU ? "" : NOTE[P.fam] || NOTE.O);
     }));
   });
-  if (typeof window !== "undefined") window.TRHECE = hece;
+  if (typeof window !== "undefined") { window.TRHECE = hece; window.TRPLAN = plan; }
 })();
