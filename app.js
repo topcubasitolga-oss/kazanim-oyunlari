@@ -250,7 +250,7 @@
   /* ---------- çizimler ---------- */
   const INK = "#1C1B4B";
   const MASCOT = '<img alt="" src="' + ART.m_wave + '">';
-  document.documentElement.style.setProperty("--art-logo", 'url("' + ART.m_wave + '")');
+  document.documentElement.style.setProperty("--art-logo", 'url("' + (ART.logo || ART.m_wave) + '")');
   ["hero", "sinif", "gok", "bahce", "masa"].forEach(k => document.documentElement.style.setProperty("--art-" + k, 'url("' + ART[k] + '")'));
   const tile = (x, y, w, hh, f) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="8" fill="' + f + '" stroke="' + INK + '" stroke-width="4"/>';
   const THUMB = {
@@ -271,7 +271,11 @@
   THUMB.labirent = tile(10, 8, 140, 84, "#F3E7B8") + '<path d="M40 8v30h30M70 62v30M100 38h20v24M10 62h30M100 8v10" fill="none" stroke="#3E9B4F" stroke-width="10" stroke-linecap="round"/><circle cx="26" cy="26" r="9" fill="#FFC933" stroke="' + INK + '" stroke-width="3"/><path d="M118 74h18v10h-18z" fill="#9BE14B" stroke="' + INK + '" stroke-width="3"/>';
   THUMB.meyve = [["#FF5E5B", 40, 34], ["#FF9A2E", 86, 62], ["#9BE14B", 128, 30]].map(([c, x, y]) => '<path d="M' + (x - 34) + ' ' + y + 'h12M' + (x - 38) + ' ' + (y + 8) + 'h10" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/><circle cx="' + x + '" cy="' + y + '" r="18" fill="' + c + '" stroke="' + INK + '" stroke-width="4"/><path d="M' + x + ' ' + (y - 18) + 'q6-10 12-6" fill="none" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>').join("");
   function mascot(cls, pose) { const d = h("div.mascot" + (cls ? "." + cls : ""), { "aria-hidden": "true" }); d.innerHTML = '<img alt="" src="' + ART["m_" + (pose || (cls === "jump" ? "jump" : "wave"))] + '">'; return d; }
-  function thumb(id) { const d = h("span.gthumb", { "aria-hidden": "true" }); d.innerHTML = '<svg viewBox="0 0 160 100">' + THUMB[id] + "</svg>"; return d; }
+  // Şablon çizimleri ana sayfadaki resimli kitap görselinin yumuşak renkleriyle çizilir.
+  const MUTE = { "#1C1B4B": "#24304A", "#FF5E5B": "#E8806A", "#FFC933": "#F1C463", "#9BE14B": "#A9C477", "#5CC8FF": "#86C2D0", "#F45DA5": "#E596AE",
+    "#FF9A2E": "#E99A5C", "#3B4BE8": "#6478B8", "#12B5A6": "#6DAE9B", "#FFE7A3": "#F5E1AF", "#3E9B4F": "#6F9C5E", "#FF8FA3": "#EBA0A8" };
+  const muted = s => s.replace(/#[0-9A-Fa-f]{6}/g, c => MUTE[c.toUpperCase()] || c);
+  function thumb(id) { const d = h("span.gthumb", { "aria-hidden": "true" }); d.innerHTML = '<svg viewBox="0 0 160 100">' + muted(THUMB[id]) + "</svg>"; return d; }
   function confetti() {
     try {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -297,7 +301,7 @@
       snd.setAttribute("aria-pressed", String(soundOn)); snd.textContent = soundOn ? "🔊 Ses açık" : "🔇 Ses kapalı";
     } }, soundOn ? "🔊 Ses açık" : "🔇 Ses kapalı");
     return h("header.top", h("div.brand", h("span.logo", { "aria-hidden": "true" }), h("span.wm", h("b", "kazanım"), h("i", "oyunları"))),
-      h("nav.topnav", h("span.tag", "1-4. sınıf · taslak"), snd));
+      h("nav.topnav", h("span.tag", "Taslak sürüm"), snd));
   }
 
   /* ---------- müfredat ---------- */
@@ -416,7 +420,7 @@
         onclick: () => { sel.area = a.no; sel.key = null; showHome("area"); } },
         h("small.ak", a.kind), h("span", a.name), h("small", tally(a.outs) + " / " + a.outs.length + " hazır")))) : h("p.hint", "Önce dersi seç.");
     const outList = area ? h("div.olist", area.outs.map(x => ocard(x))) : h("p.hint", "Önce " + low(word) + " seç.");
-    const results = h("div.results", { "aria-live": "polite" });
+    const results = h("section.results", { "aria-live": "polite" });
     function renderResults() {
       const q = low(sel.q.trim());
       results.replaceChildren();
@@ -426,8 +430,11 @@
       results.append(h("p.rcount", hits.length ? hits.length + " sonuç" + (hits.length > 30 ? " (ilk 30 gösteriliyor)" : "") : "Sonuç yok. Başka bir sözcük dene."));
       hits.slice(0, 30).forEach(x => results.append(ocard(x, true)));
     }
-    const search = h("div.search", h("input", { type: "search", id: "q", placeholder: "Öğrenme çıktısı ara: kod ya da sözcük (ör. eş anlamlı, kesir, MAT.3.1)", value: sel.q, autocomplete: "off",
-      "aria-label": "Öğrenme çıktısı ara", oninput: e => { sel.q = e.target.value; renderResults(); } }), results);
+    // Arama kutusu kahraman bölümde, sonuçlar hemen altındaki ana alanda listelenir.
+    const lens = h("span.lens", { "aria-hidden": "true" });
+    lens.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+    const search = h("div.search", lens, h("input", { type: "search", id: "q", placeholder: innerWidth < 600 ? "Kod ya da sözcükle ara" : "Kod ya da sözcükle ara: kesir, eş anlamlı, MAT.3.1", value: sel.q, autocomplete: "off",
+      "aria-label": "Öğrenme çıktısı ara", oninput: e => { sel.q = e.target.value; renderResults(); } }));
     renderResults();
     let gamesBox;
     if (out) {
@@ -444,29 +451,32 @@
         playable(s) ? gamesGrid(o) : h("p.note.soft", s === "degil"
           ? "Bu öğrenme çıktısı uygulama, üretim ya da hareketle çalışılır; oyun şablonu önerilmiyor. Aynı temadaki diğer çıktılara göz atabilirsin."
           : "Bu öğrenme çıktısının oyunları hazırlanıyor. Aynı temadaki hazır çıktılardan birini seçebilirsin."));
-    } else gamesBox = h("section.gamesbox.empty", mascot("", "think"), h("p", "Dört adımı tamamla, şablonlar burada açılsın."));
+    } else gamesBox = h("section.shelf", { "aria-labelledby": "shelf-h" },
+      h("div.shelfhead", h("h2", { id: "shelf-h" }, "Oyun şablonları"),
+        h("p", "Öğrenme çıktısını seçtiğinde, o çıktıya uyan şablonlar burada oynanmaya hazır olur.")),
+      h("ul.shelfgrid", GAMES.map(g => h("li.stile.t-" + g.id, thumb(g.id), h("span", g.name)))));
     const ready = tally(OUTS);
     app.replaceChildren(
       topbar(),
       h("section.hero",
+        h("img.heroart", { src: ART.hero, alt: "", decoding: "async" }),
         h("div.heroin",
           h("div.herotext",
-            h("div.kicker", "Türkiye Yüzyılı Maarif Modeli · 1-4. sınıf"),
-            h("h1", "Öğrenme çıktısını seç, ", h("em", "oyun hazır")),
-            h("p", "Sınıfını, dersini ve öğrenme çıktısını seç; çıktıya uygun oyun şablonlarından biriyle hemen başla."),
-            h("div.herostats", h("span", h("b", "12"), " ders"), h("span", h("b", String(ready)), " çıktı oyuna hazır"), h("span", h("b", "15"), " şablon"))))),
-      h("div.band", { "aria-hidden": "true" }, h("div.bandin", [0, 1].map(() => h("span", "Bil Bakalım ★ Balon Patlat ★ Eşleştir ★ Hafıza Kartları ★ Çarkıfelek ★ Köstebek Vur ★ Labirent ★ Sırala ★ Uçan Meyve ★ Grupla ★ Yarışma ★ ")))),
+            h("h1", "Öğrenme çıktısını seç, oyun hazır"),
+            h("p.herolead", "Türkiye Yüzyılı Maarif Modeli'nin 1-4. sınıf öğrenme çıktılarına göre hazırlanmış sınıf oyunları. Çıktıyı seç, uygun şablonla hemen başla."),
+            search,
+            h("p.herostats", COURSES.length + " ders, " + GAMES.length + " oyun şablonu, " + ready + " öğrenme çıktısı oyuna hazır")))),
       h("main.home",
-        h("h2.sect", h("span", "1"), "Ne çalışacağız?"),
-        search,
+        results,
         h("section.picker",
+          h("div.pickhead", h("h2", "Adım adım seç"), h("p", "Aramak yerine sınıftan başlayarak da öğrenme çıktısına ulaşabilirsin.")),
           step(1, "Sınıf", true, gradeChips),
           step(2, "Ders", !!sel.grade, courseChips),
           step(3, word, !!sel.course, areaChips),
-          step(4, "Öğrenme çıktısı", !!sel.area, outList, ".col")),
+          step(4, "Öğrenme çıktısı", !!sel.area, outList, sel.area ? ".col" : "")),
         gamesBox,
         h("p.status", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
-        h("p.credits", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). 3B çizimler: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0)."))
+        h("p.credits", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). 3B çizimler: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Ana sayfa görseli: Gemini ile üretildi."))
     );
     if (focus === "games" && out) { const g = document.getElementById("games"); g && g.scrollIntoView({ block: "start" }); }
     else if (!focus) window.scrollTo(0, 0);
