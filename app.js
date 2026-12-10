@@ -294,23 +294,55 @@
 
   /* ---------- üst çubuk ---------- */
   function topbar() {
+    const label = () => [h("span.si", { "aria-hidden": "true" }, soundOn ? "🔊" : "🔇"), h("span.st", soundOn ? "Ses açık" : "Ses kapalı")];
     const snd = h("button.snd", { type: "button", "aria-pressed": String(soundOn), onclick: () => {
       // Yalnızca sesi durdur: oyunun zamanlayıcılarına dokunma (çark, köstebek, yarışma sürüyor olabilir).
       soundOn = !soundOn; if (!soundOn) SES.stop();
       try { localStorage.setItem("ko-ses", soundOn ? "1" : "0"); } catch (e) {}
-      snd.setAttribute("aria-pressed", String(soundOn)); snd.textContent = soundOn ? "🔊 Ses açık" : "🔇 Ses kapalı";
-    } }, soundOn ? "🔊 Ses açık" : "🔇 Ses kapalı");
+      snd.setAttribute("aria-pressed", String(soundOn)); snd.replaceChildren(...label());
+    } }, label());
     return h("header.top", h("div.brand", h("span.logo", { "aria-hidden": "true" }), h("span.wm", h("b", "kazanım"), h("i", "oyunları"))),
       h("nav.topnav", h("span.tag", "Taslak sürüm"), snd));
   }
 
+  /* ---------- ana sayfa sahnesi ----------
+     Gemini ile çizilen sahne (ibibik, kitaplar, tablet, abaküs...) tools/katmanla.py ile nesne nesne ayrı katmanlara bölündü.
+     Her katmanın bir derinliği var: ilk açılışta nesneler sayfadan kalkar, fare gezindikçe sahne hafifçe döner ve
+     ekrana yakın nesneler daha çok kayar; havadaki nesneler yavaşça süzülür. Hareket azaltma ayarı açıksa yalnızca gölgeli duruş kalır. */
+  let sahneIlk = true;
+  function sahne(hero) {
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pc = (v, of) => (v / of * 100).toFixed(3) + "%";
+    const z = SAHNE.zemin;
+    const s = h("div.sahne" + (sahneIlk && !still ? ".kalkis" : ""),
+      h("i.zemin", { style: "left:" + pc(z.x, SAHNE.w) + ";top:" + pc(z.y, SAHNE.h) + ";width:" + pc(z.w, SAHNE.w) + ";height:" + pc(z.h, SAHNE.h) + ";background:" + z.renk }),
+      SAHNE.katman.map(([ad, x, y, w, , d, f], i) => h("img.ly" + (f ? ".uc" : ""), { src: ART["k_" + ad], alt: "", draggable: "false", decoding: "async",
+        style: "left:" + pc(x, SAHNE.w) + ";top:" + pc(y, SAHNE.h) + ";width:" + pc(w, SAHNE.w) + ";--z:" + d + ";--i:" + i })));
+    if (sahneIlk && !still) requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove("kalkis")));
+    sahneIlk = false;
+    if (!still && window.matchMedia("(pointer: fine)").matches) {
+      // Fare kahraman bölümün neresindeyse sahne o yöne hafifçe döner; yumuşatma ile, yalnızca hareket varken çalışır.
+      let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+      const tick = () => {
+        cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
+        s.style.setProperty("--ry", (cx * 18).toFixed(2) + "deg"); s.style.setProperty("--rx", (-cy * 12).toFixed(2) + "deg");
+        raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(tick) : 0;
+      };
+      const go = () => { if (!raf) raf = requestAnimationFrame(tick); };
+      hero.addEventListener("pointermove", e => { const r = hero.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width - 0.5; ty = (e.clientY - r.top) / r.height - 0.5; go(); });
+      hero.addEventListener("pointerleave", () => { tx = 0; ty = 0; go(); });
+    }
+    return h("div.heroart", { "aria-hidden": "true" }, s);
+  }
+
   /* ---------- müfredat ---------- */
+  // Ders: simge, canlı renk, ana sayfadaki ders kartının yumuşak rengi.
   const META = {
-    turkce: ["📖", "#FFC7A8"], matematik: ["🔢", "#C9D0FF"], hayat: ["🏡", "#B6F0E9"], fen: ["🔬", "#C9F29B"],
-    sosyal: ["🌍", "#FFE38A"], ingilizce: ["💬", "#FFD3E6"], ihvd: ["⚖️", "#B9E6FF"], trafik: ["🚦", "#FFD9A8"],
-    dkab: ["🕌", "#E3D4FF"], gorsel: ["🎨", "#FFC0BE"], muzik: ["🎵", "#B6F0C0"], beden: ["⚽", "#AEE6FF"]
+    turkce: ["📖", "#FFC7A8", "#FCE3D6"], matematik: ["🔢", "#C9D0FF", "#E1E4FB"], hayat: ["🏡", "#B6F0E9", "#D8F1EC"], fen: ["🔬", "#C9F29B", "#E3F2D3"],
+    sosyal: ["🌍", "#FFE38A", "#FBF0C9"], ingilizce: ["💬", "#FFD3E6", "#F9E1EA"], ihvd: ["⚖️", "#B9E6FF", "#DCEEF8"], trafik: ["🚦", "#FFD9A8", "#FBE6D2"],
+    dkab: ["🕌", "#E3D4FF", "#ECE4FA"], gorsel: ["🎨", "#FFC0BE", "#FADDDC"], muzik: ["🎵", "#B6F0C0", "#DCF2E0"], beden: ["⚽", "#AEE6FF", "#DAEEF8"]
   };
-  const COURSES = MUF.c.map(([id, name, grades]) => ({ id, name, icon: (META[id] || ["📘"])[0], color: (META[id] || ["", "#fff"])[1],
+  const COURSES = MUF.c.map(([id, name, grades]) => ({ id, name, icon: (META[id] || ["📘"])[0], color: (META[id] || ["", "#fff"])[1], pastel: (META[id] || ["", "", "#EEF3F6"])[2],
     grades: grades.map(([g, units]) => {
       const seen = {};
       units.forEach(u => u[1].forEach(o => { seen[o[0]] = (seen[o[0]] || 0) + 1; }));
@@ -346,7 +378,8 @@
     if (a.outs.some(o => o.key === p[3])) sel.key = p[3];
   }
   function writeHash() {
-    const p = [sel.grade, sel.course, sel.area, sel.key].filter(x => x !== null && x !== "");
+    // Adres sınıfla başlar; dersten başlanıp sınıf henüz seçilmediyse adrese bir şey yazılmaz.
+    const p = sel.grade ? [sel.grade, sel.course, sel.area, sel.key].filter(x => x !== null && x !== "") : [];
     try { history.replaceState(null, "", p.length ? "#/" + p.map(x => encodeURIComponent(String(x))).join("/") : location.pathname + location.search); } catch (e) {}
   }
   let cur = null;
@@ -365,7 +398,7 @@
   function ocard(x, crumb) {
     const s = status(x);
     return h("button.ocard.st-" + s + (sel.key === x.key && !crumb ? ".on" : ""), { type: "button", "aria-pressed": crumb ? null : String(sel.key === x.key), onclick: () => choose(x) },
-      h("span.ocode", x.code), h("span.otext", crumb ? h("span.ocrumb", x.grade + ". sınıf · " + x.cname + " · " + x.atitle) : null, x.text), h("span.obadge", ST[s]));
+      h("span.ocode", x.code), h("span.otext", crumb ? h("span.ocrumb", x.grade + ". sınıf, " + x.cname + ", " + x.atitle) : null, x.text), h("span.obadge", ST[s]));
   }
   function showGames() { showHome("games"); }
   function meta(o) {
@@ -398,44 +431,89 @@
     hush();
     curLang = "tr";
     writeHash();
-    const gcourses = sel.grade ? COURSES.filter(c => c.grades.some(x => x.g === sel.grade)) : [];
-    const course = gcourses.find(c => c.id === sel.course) || null;
-    const cg = course ? course.grades.find(x => x.g === sel.grade) : null;
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const course = COURSES.find(c => c.id === sel.course) || null;
+    const cg = course && sel.grade ? course.grades.find(x => x.g === sel.grade) || null : null;
     const area = cg ? cg.areas.find(a => a.no === sel.area) || null : null;
     const out = area ? area.outs.find(x => x.key === sel.key) || null : null;
-    const word = cg ? areaWord(cg) : "Tema / öğrenme alanı";
-    const step = (n, label, open, control, cls) => h("div.step" + (cls || "") + (open ? "" : ".locked"), h("div.steplabel", h("span.num", String(n)), label), control);
-    const gradeChips = h("div.chips.grade", [1, 2, 3, 4].map((g, i) => {
-      const n = COURSES.filter(c => c.grades.some(x => x.g === g)).length;
-      return h("button.chip.k" + i + (sel.grade === g ? ".on" : ""), { type: "button", "aria-pressed": String(sel.grade === g),
-        onclick: () => { sel.grade = g; sel.course = null; sel.area = null; sel.key = null; showHome("grade"); } }, h("span", g + ". sınıf"), h("small", n + " ders"));
-    }));
-    const courseChips = sel.grade ? h("div.chips.course", gcourses.map(c => {
-      const all = c.grades.find(x => x.g === sel.grade).areas.flatMap(a => a.outs);
-      return h("button.chip.cchip" + (sel.course === c.id ? ".on" : ""), { type: "button", style: "--c:" + c.color, "aria-pressed": String(sel.course === c.id),
-        onclick: () => { sel.course = c.id; sel.area = null; sel.key = null; showHome("course"); } },
-        h("span.ci", { "aria-hidden": "true" }, c.icon), h("span.cn", c.name), h("small", tally(all) + " / " + all.length + " çıktı hazır"));
-    })) : h("p.hint", "Önce sınıfı seç.");
-    const areaChips = cg ? h("div.chips.area", cg.areas.map(a => h("button.chip.achip" + (sel.area === a.no ? ".on" : ""), { type: "button", "aria-pressed": String(sel.area === a.no),
-        onclick: () => { sel.area = a.no; sel.key = null; showHome("area"); } },
-        h("small.ak", a.kind), h("span", a.name), h("small", tally(a.outs) + " / " + a.outs.length + " hazır")))) : h("p.hint", "Önce dersi seç.");
-    const outList = area ? h("div.olist", area.outs.map(x => ocard(x))) : h("p.hint", "Önce " + low(word) + " seç.");
+    const word = cg ? areaWord(cg) : "Tema";
+    const reset = () => { sel.area = null; sel.key = null; cur = null; };
+    // Sınıf seçilince ders o sınıfta yoksa ders de bırakılır; varsa ders kalır, tema ve çıktı yeniden seçilir.
+    function pickGrade(g, from) {
+      sel.grade = g;
+      const c = COURSES.find(x => x.id === sel.course);
+      if (!c || !c.grades.some(y => y.g === g)) sel.course = null;
+      reset(); showHome(from);
+    }
+    function pickCourse(c) {
+      sel.course = c.id; reset();
+      if (!sel.grade && c.grades.length === 1) sel.grade = c.grades[0].g;  // yalnızca bir sınıfta okutulan ders
+      if (sel.grade && !c.grades.some(y => y.g === sel.grade)) sel.grade = null;
+      showHome("iz");
+    }
+    const gradeBtn = (g, from) => h("button.gb.g" + g + (sel.grade === g ? ".on" : ""), { type: "button", "aria-pressed": String(sel.grade === g), onclick: () => pickGrade(g, from) }, g + ". sınıf");
+
+    // Kahraman bölüm: katmanlı çizim, başlık, arama ve renkli sınıf düğmeleri
     const results = h("section.results", { "aria-live": "polite" });
     function renderResults() {
       const q = low(sel.q.trim());
       results.replaceChildren();
-      if (q.length < 2) return;
+      if (q.length < 2) return false;
       const hit1 = OUTS.filter(x => low(x.code + " " + x.text + " " + x.cname).includes(q));
       const hits = hit1.concat(OUTS.filter(x => !hit1.includes(x) && low(x.sb.join(" ")).includes(q)));
-      results.append(h("p.rcount", hits.length ? hits.length + " sonuç" + (hits.length > 30 ? " (ilk 30 gösteriliyor)" : "") : "Sonuç yok. Başka bir sözcük dene."));
+      results.append(h("div.bolhead", h("div", h("h2", "Arama sonuçları"),
+        h("p.rcount", hits.length ? hits.length + " sonuç" + (hits.length > 30 ? ", ilk 30'u gösteriliyor" : "") : "Sonuç yok. Başka bir sözcük ya da kod dene."))));
       hits.slice(0, 30).forEach(x => results.append(ocard(x, true)));
+      return true;
     }
-    // Arama kutusu kahraman bölümde, sonuçlar hemen altındaki ana alanda listelenir.
-    const lens = h("span.lens", { "aria-hidden": "true" });
-    lens.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
-    const search = h("div.search", lens, h("input", { type: "search", id: "q", placeholder: innerWidth < 600 ? "Kod ya da sözcükle ara" : "Kod ya da sözcükle ara: kesir, eş anlamlı, MAT.3.1", value: sel.q, autocomplete: "off",
-      "aria-label": "Öğrenme çıktısı ara", oninput: e => { sel.q = e.target.value; renderResults(); } }));
+    const input = h("input", { type: "search", id: "q", value: sel.q, autocomplete: "off", "aria-label": "Öğrenme çıktısı ara",
+      placeholder: innerWidth < 1180 ? "Kod ya da sözcükle ara" : "Kod ya da sözcükle ara: kesir, eş anlamlı, MAT.3.1",
+      oninput: e => { sel.q = e.target.value; renderResults(); } });
+    const search = h("form.search", { role: "search", onsubmit: e => {
+      e.preventDefault(); sel.q = input.value;
+      if (renderResults()) results.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    } }, input, h("button.ara", { type: "submit" }, "Ara"));
     renderResults();
+    const hero = h("section.hero");
+    hero.append(sahne(hero), h("div.heroin", h("div.herotext",
+      h("h1", "Öğrenme çıktısını seç, oyun hazır"),
+      h("p.herolead", "Türkiye Yüzyılı Maarif Modeli'nin 1-4. sınıf öğrenme çıktıları için hazırlanmış soru havuzu ve " + GAMES.length + " oyun şablonu."),
+      search,
+      h("div.grades", { role: "group", "aria-label": "Sınıf seç" }, [1, 2, 3, 4].map(g => gradeBtn(g, "dersler"))))));
+
+    // Derslere göz at: sınıf seçilmediyse bütün dersler, seçildiyse o sınıfın dersleri
+    const shown = sel.grade ? COURSES.filter(c => c.grades.some(x => x.g === sel.grade)) : COURSES;
+    const filtre = h("div.filtre", { role: "group", "aria-label": "Sınıfa göre göster" },
+      h("button.fp" + (sel.grade ? "" : ".on"), { type: "button", "aria-pressed": String(!sel.grade),
+        onclick: () => { sel.grade = null; reset(); showHome("filtre"); } }, "Tüm sınıflar"),
+      [1, 2, 3, 4].map(g => h("button.fp.g" + g + (sel.grade === g ? ".on" : ""), { type: "button", "aria-pressed": String(sel.grade === g), onclick: () => pickGrade(g, "filtre") },
+        h("i", { "aria-hidden": "true" }), g + ". sınıf")));
+    const cards = h("div.dersler", shown.map(c => {
+      const outs = sel.grade ? c.grades.find(x => x.g === sel.grade).areas.flatMap(a => a.outs) : c.grades.flatMap(x => x.areas.flatMap(a => a.outs));
+      const gs = c.grades.map(x => x.g);
+      const info = sel.grade ? tally(outs) + " / " + outs.length + " çıktı hazır"
+        : (gs.length > 1 ? gs[0] + "-" + gs[gs.length - 1] : gs[0]) + ". sınıf, " + outs.length + " çıktı";
+      return h("button.ders" + (sel.course === c.id ? ".on" : ""), { type: "button", style: "--c:" + c.pastel, "aria-pressed": String(sel.course === c.id), onclick: () => pickCourse(c) },
+        h("span.ci", { "aria-hidden": "true" }, c.icon), h("span.cn", c.name), h("small", info));
+    }));
+    const ready = tally(OUTS);
+
+    // Seçim izi: ders seçilince sınıf (gerekirse), tema ve öğrenme çıktısı burada açılır
+    let iz = null;
+    if (course) {
+      const kids = [h("div.izhead", h("span.ci", { "aria-hidden": "true" }, course.icon),
+        h("h2", course.name + (sel.grade ? ", " + sel.grade + ". sınıf" : "")),
+        h("button.temizle", { type: "button", onclick: () => { sel.course = null; reset(); showHome("filtre"); } }, "Dersi değiştir"))];
+      if (!cg) kids.push(h("h3.izq", "Hangi sınıf için?"), h("div.grades.mini", course.grades.map(x => gradeBtn(x.g, "iz"))));
+      else {
+        kids.push(h("h3.izq", word + " seç"), h("div.temalar", cg.areas.map(a => h("button.tema" + (sel.area === a.no ? ".on" : ""), { type: "button", "aria-pressed": String(sel.area === a.no),
+          onclick: () => { sel.area = a.no; sel.key = null; cur = null; showHome("area"); } },
+          h("small.ak", a.kind), h("span.an", a.name), h("small.ah", tally(a.outs) + " / " + a.outs.length + " hazır")))));
+        if (area) kids.push(h("h3.izq", "Öğrenme çıktısı seç"), h("div.olist", area.outs.map(x => ocard(x))));
+      }
+      iz = h("section.iz", { id: "iz", "aria-label": "Seçim" }, kids);
+    }
+
     let gamesBox;
     if (out) {
       const o = outcomeObj(out);
@@ -444,44 +522,43 @@
       gamesBox = h("section.gamesbox", { id: "games" },
         h("div.ribbon", playable(s) ? "Bir şablon seç" : "Öğrenme çıktısı"),
         h("div.outhead", h("span.code", out.code), h("span.pill." + pill, ST[s]), playable(s) ? h("span.meta", meta(o)) : null),
-        h("div.crumb", sel.grade + ". sınıf · " + course.name + " · " + area.title),
+        h("div.crumb", sel.grade + ". sınıf, " + course.name + ", " + area.title),
         h("h2.outtitle", out.text),
         o.fitNote ? h("p.note", o.fitNote) : null,
         out.sb.length ? h("details.sbx", h("summary", "Süreç bileşenleri (" + out.sb.length + ")"), h("ul", out.sb.map(t => h("li", t)))) : null,
         playable(s) ? gamesGrid(o) : h("p.note.soft", s === "degil"
           ? "Bu öğrenme çıktısı uygulama, üretim ya da hareketle çalışılır; oyun şablonu önerilmiyor. Aynı temadaki diğer çıktılara göz atabilirsin."
           : "Bu öğrenme çıktısının oyunları hazırlanıyor. Aynı temadaki hazır çıktılardan birini seçebilirsin."));
-    } else gamesBox = h("section.shelf", { "aria-labelledby": "shelf-h" },
-      h("div.shelfhead", h("h2", { id: "shelf-h" }, "Oyun şablonları"),
-        h("p", "Öğrenme çıktısını seçtiğinde, o çıktıya uyan şablonlar burada oynanmaya hazır olur.")),
+    } else gamesBox = h("section.shelf", { id: "sablonlar", "aria-labelledby": "shelf-h" },
+      h("div.bolhead", h("div", h("h2", { id: "shelf-h" }, "Oyun şablonları"),
+        h("p", "Öğrenme çıktısını seçince, o çıktıya uyan şablonlar oynanmaya hazır olur."))),
       h("ul.shelfgrid", GAMES.map(g => h("li.stile.t-" + g.id, thumb(g.id), h("span", g.name)))));
-    const ready = tally(OUTS);
+
     app.replaceChildren(
       topbar(),
-      h("section.hero",
-        h("img.heroart", { src: ART.hero, alt: "", decoding: "async" }),
-        h("div.heroin",
-          h("div.herotext",
-            h("h1", "Öğrenme çıktısını seç, oyun hazır"),
-            h("p.herolead", "Türkiye Yüzyılı Maarif Modeli'nin 1-4. sınıf öğrenme çıktılarına göre hazırlanmış sınıf oyunları. Çıktıyı seç, uygun şablonla hemen başla."),
-            search,
-            h("p.herostats", COURSES.length + " ders, " + GAMES.length + " oyun şablonu, " + ready + " öğrenme çıktısı oyuna hazır")))),
+      hero,
       h("main.home",
         results,
-        h("section.picker",
-          h("div.pickhead", h("h2", "Adım adım seç"), h("p", "Aramak yerine sınıftan başlayarak da öğrenme çıktısına ulaşabilirsin.")),
-          step(1, "Sınıf", true, gradeChips),
-          step(2, "Ders", !!sel.grade, courseChips),
-          step(3, word, !!sel.course, areaChips),
-          step(4, "Öğrenme çıktısı", !!sel.area, outList, sel.area ? ".col" : "")),
+        h("section.dersbol", { id: "dersler", "aria-labelledby": "dersler-h" },
+          h("div.bolhead", h("div", h("h2", { id: "dersler-h" }, "Derslere göz at"),
+            h("p", sel.grade ? sel.grade + ". sınıfta " + shown.length + " ders var. Bir ders seç."
+              : COURSES.length + " ders, " + OUTS.length + " öğrenme çıktısı; " + ready + " tanesi oyuna hazır.")), filtre),
+          cards),
+        iz,
         gamesBox,
-        h("p.status", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
-        h("p.credits", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). 3B çizimler: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Ana sayfa görseli: Gemini ile üretildi."))
+        h("footer.dip",
+          h("p.status", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
+          h("p.credits", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). 3B çizimler: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Ana sayfa çizimi: Gemini ile üretildi.")))
     );
+    // Seçimden sonra sayfa, yeni açılan bölüme kayar; odak oradaki ilk düğmeye geçer.
+    const scroll = (el, block) => el && el.scrollIntoView({ block, behavior: still ? "auto" : "smooth" });
+    const put = sel_ => { const n = document.querySelector(sel_); n && n.focus({ preventScroll: true }); return n; };
     if (focus === "games" && out) { const g = document.getElementById("games"); g && g.scrollIntoView({ block: "start" }); }
+    else if (focus === "dersler") { scroll(document.getElementById("dersler"), "start"); put(".dersler .ders"); }
+    else if (focus === "filtre") put(".filtre .fp.on");
+    else if (focus === "iz") { scroll(document.getElementById("iz"), "nearest"); put(".iz .gb, .iz .tema"); }
+    else if (focus === "area") { scroll(document.querySelector(".iz .olist"), "nearest"); put(".iz .olist .ocard"); }
     else if (!focus) window.scrollTo(0, 0);
-    const f = { grade: ".chips.course .chip", course: ".chips.area .chip", area: ".olist .ocard" }[focus];
-    if (f) { const n = document.querySelector(f); n && n.focus({ preventScroll: true }); }
   }
 
   /* ---------- sahne ---------- */
@@ -1019,5 +1096,5 @@
   }
 
   readHash();
-  showHome(sel.key ? "games" : undefined);
+  showHome(sel.key ? "games" : sel.course ? "iz" : undefined);
 })();
