@@ -28,7 +28,7 @@ for s in scripts:
     parts.append('<script>\n' + t + '\n</script>')
 head = idx.split('<link rel="stylesheet"')[0]
 if 'claude:search' not in head:
-    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun oyun şablonlarından biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Sesli okuma ve 3B çizimli kartlar içerir.">', 1)
+    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun şablonlardan biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Jokerli Zirve Yarışması ve tek ekranda takımlarla oynanan süreli Bilgi Yarışması vardır. Sesli okuma, 3B sahneler ve 3B karakterler içerir.">', 1)
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
 (out / 'index.html').write_text(html)
 resim = []

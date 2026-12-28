@@ -395,8 +395,8 @@
 
   /* ---------- seçim ekranı ---------- */
   const sel = { grade: null, course: null, area: null, key: null, q: "" };
-  function readHash() {
-    const p = (location.hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
+  function readHash(parts) {
+    const p = parts || (location.hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
     const g = +p[0];
     if (!(g >= 1 && g <= 4)) return;
     sel.grade = g;
@@ -1430,6 +1430,17 @@
     })();
   }
 
-  readHash();
-  showHome(sel.key ? "games" : sel.course ? "iz" : undefined);
+  /* Açılış. Claude'da sayfanın yeni sürümü yayımlanınca açık sayfa yeniden yüklenir; o sırada seçili olan sınıf, ders, tema ve
+     öğrenme çıktısı geri konur (adres boşsa). Başka yerde (GitHub Pages) yalnızca adresteki seçim okunur. */
+  const hot = window.claude && window.claude.hot;
+  let basladi = false;
+  function start(d) {
+    if (basladi) return; basladi = true;
+    readHash();
+    if (!sel.grade && d && Array.isArray(d.sel)) readHash(d.sel.map(String));
+    showHome(sel.key ? "games" : sel.course ? "iz" : undefined);
+  }
+  try { if (hot && hot.snapshot) hot.snapshot(() => ({ sel: sel.grade ? [sel.grade, sel.course, sel.area, sel.key].filter(x => x !== null && x !== "") : [] })); } catch (e) {}
+  if (hot && hot.ready) { try { hot.ready(start); } catch (e) { start({}); } setTimeout(() => start({}), 1500); }
+  else start((hot && hot.data) || {});
 })();
