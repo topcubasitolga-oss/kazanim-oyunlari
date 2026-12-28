@@ -741,6 +741,7 @@ img.emo { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: 
   .stage > .q.baglam > .listen, .boxpanel > .q.baglam > .listen { align-self: start; }
 }
 @media (max-width: 620px) {
+  .q.baglam .qe.text { font-size: 15px; padding: 10px 12px; }   /* çizelge satırları telefonda bölünmesin */
   .opts.baglam { gap: 10px; }
   .opts.baglam .opt { min-height: 64px; }
 }
