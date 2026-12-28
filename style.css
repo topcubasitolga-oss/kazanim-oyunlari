@@ -897,9 +897,18 @@ img.emo { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: 
 .startcard .code { padding: 4px 10px; border-radius: 8px; background: var(--sis); font-size: 13px; font-weight: 600; }
 .startcard .mascot.acik, .end .mascot.acik { width: 248px; margin-top: -136px; margin-bottom: -8px; animation: tavus-salin 3.2s ease-in-out infinite; }
 @keyframes tavus-salin { 50% { translate: 0 -6px; } }
+/* Tavus kartın üstünden taşar. Sahnede taşan kısım kadar yer ayrılır: çerçeve kısa kalınca (alçak dizüstü ekranı) başı kesilmez, çerçeve uzar. */
+.stage:has(> .startcard > .mascot.acik), .stage:has(> .end > .mascot.acik) { padding-top: 132px; }
+@media (max-height: 700px) and (min-width: 621px) {
+  .startcard .mascot.acik, .end .mascot.acik { width: 200px; margin-top: -112px; }
+  .stage:has(> .startcard > .mascot.acik), .stage:has(> .end > .mascot.acik) { padding-top: 104px; padding-bottom: 20px; }
+  .startcard, .end { padding: 20px 28px; gap: 8px; }
+  .startcard h2 { font-size: 28px; } .end h2 { font-size: 26px; }
+}
 @media (max-width: 620px) {
   .back { padding: 0; width: 44px; justify-content: center; }
   .startcard .mascot.acik, .end .mascot.acik { width: 184px; margin-top: -100px; }
+  .stage:has(> .startcard > .mascot.acik), .stage:has(> .end > .mascot.acik) { padding-top: 94px; }
   .go.big { min-height: 56px; font-size: 20px; }
 }
 @media (hover: hover) {
