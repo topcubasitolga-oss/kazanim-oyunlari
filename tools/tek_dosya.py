@@ -2,7 +2,8 @@
 # index.html: bütün betikler ve stil içine gömülü tek sayfa.
 # emo-1.js ... emo-4.js: 3B çizimler (data: adresleri; bir dosyada birkaç yüzden fazla olmasın diye bölünür).
 # Sesler (ses/i, ses/p) artifact'a dosya olarak ayrıca yüklenir; sayfa onları göreli yoldan okur.
-import base64, json, re, sys, pathlib
+# 3B sahneler ve karakterler (img/s, img/k) çıktı klasörüne kopyalanır; onlar da ayrı dosya olarak yüklenir.
+import base64, json, re, shutil, sys, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/home/claude/artifact')
 out.mkdir(parents=True, exist_ok=True)
@@ -30,4 +31,10 @@ if 'claude:search' not in head:
     head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun oyun şablonlarından biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Sesli okuma ve 3B çizimli kartlar içerir.">', 1)
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
 (out / 'index.html').write_text(html)
+resim = []
+for d in ('s', 'k'):
+    (out / 'img' / d).mkdir(parents=True, exist_ok=True)
+    for f in sorted((root / 'img' / d).glob('*.webp')):
+        shutil.copyfile(f, out / 'img' / d / f.name); resim.append(f)
+print('3B sahne ve karakter:', len(resim), 'dosya', sum(f.stat().st_size for f in resim) // 1024, 'KB')
 print(out / 'index.html', len(html.encode()) // 1024, 'KB', len(scripts), 'betik;', len(emo_files), 'çizim demeti', sum((out / f).stat().st_size for f in emo_files) // 1024, 'KB')

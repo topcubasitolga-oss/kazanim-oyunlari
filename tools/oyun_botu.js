@@ -13,7 +13,8 @@
   HTMLMediaElement.prototype.pause = function () {};
   try { if (window.speechSynthesis) window.speechSynthesis.speak = u => st(() => u.onend && u.onend(), 15); } catch (e) {}
 
-  const T = x => Array.isArray(x) ? String(x[0]) : String(x);
+  // Seçenek ve soru yazısı: sayfadan okunan metinle aynı biçimde (boşluklar teke iner; iki satırlı çokluklar da eşleşsin).
+  const T = x => (Array.isArray(x) ? String(x[0]) : String(x)).replace(/\s+/g, ' ').trim();
   // Metin: emojiler 3B çizime dönüştüğü için img alt metni de katılır.
   const raw = n => n.nodeType === 3 ? n.nodeValue : n.nodeType === 1 ? (n.tagName === 'IMG' ? (n.alt || '') : [...n.childNodes].map(raw).join('')) : '';
   const txt = e => e ? raw(e).replace(/\s+/g, ' ').trim() : '';
@@ -25,12 +26,30 @@
   const CK = el => (txt(el.querySelector('.mt')) + '|' + txt(el.querySelector('.me'))).replace(/\s+/g, '');
   const shown = e => !!e && e.getClientRects().length > 0 && !e.closest('[hidden]');
   const K = {};
+  // Çıktının sınıfı ve aynı temadaki hazır çıktılar (yarışma havuzu bunlarla tamamlanabilir).
+  function yer(key) {
+    for (const [, , gs] of MUF.c) for (const [g, us] of gs) {
+      const seen = {}; us.forEach(u => u[1].forEach(o => { seen[o[0]] = (seen[o[0]] || 0) + 1; }));
+      for (let ai = 0; ai < us.length; ai++) {
+        const keys = us[ai][1].map(o => seen[o[0]] > 1 ? o[0] + '@' + (ai + 1) : o[0]);
+        if (keys.includes(key)) return { g, kardes: keys.filter(x => x !== key && BANK.info(x).ready).map(x => ({ code: x.split('@')[0], pool: BANK.get(x, 0) })) };
+      }
+    }
+    return { g: 1, kardes: [] };
+  }
   function know(key) {
     if (K[key]) return K[key];
     const k = { quiz: {}, pair: {}, cat: {}, orders: [] };
+    // Yarışma havuzu: bütün tohumların soruları, çiftlerden türetilenler ve aynı temadan eklenenler.
+    try {
+      const raw = BANK.raw[key], pools = [], y = yer(key);
+      for (let s = 0; s < (raw && raw.gen ? BANK.SEEDS : 1); s++) pools.push(BANK.get(key, s));
+      // İki yarışmanın havuzu ayrı kurulur: süreli olanda uzun sorular elenir, temadan başka sorular eklenebilir.
+      ['zirve', 'yarisma'].forEach(id => UYGUN.havuz(id, pools, y.g, y.kardes).qs.forEach(q => { const ops = q.o.map(T); k.quiz[T(q.q) + '|' + ops.slice().sort().join('|')] = ops[0]; }));
+    } catch (e) { console.error('bot: yarışma havuzu kurulamadı', e); }
     for (let s = 0; s < (BANK.SEEDS || 4); s++) {
       const o = BANK.get(key, s); if (!o) continue;
-      o.quiz.forEach(q => { const ops = q.o.map(T); k.quiz[q.q + '|' + ops.slice().sort().join('|')] = ops[0]; });
+      o.quiz.forEach(q => { const ops = q.o.map(T); k.quiz[T(q.q) + '|' + ops.slice().sort().join('|')] = ops[0]; });
       o.pairs.forEach(p => { const a = PK(p[0]), b = PK(p[1]); (k.pair[a] = k.pair[a] || new Set()).add(b); (k.pair[b] = k.pair[b] || new Set()).add(a); });
       o.groups.forEach(g => g.i.forEach(i => { (k.cat[i[0]] = k.cat[i[0]] || new Set()).add(g.c[i[2]][0]);
         (k.cat[g.t + '|' + i[0]] = k.cat[g.t + '|' + i[0]] || new Set()).add(g.c[i[2]][0]); }));
@@ -77,7 +96,30 @@
       if (!S) return { act: 'wait' };
       if (S.querySelector('.end')) return { act: 'done', yildiz: (txt(S.querySelector('.bigstars')).match(/★/g) || []).length };
       switch (gid) {
-        case 'test': case 'yarisma': return pickOpt(k, S, '.opt', '.ot');
+        case 'test': return pickOpt(k, S, '.opt', '.ot');
+        case 'zirve': case 'yarisma': {
+          // Kurulum: oyun biçimi (çıktıya göre tek ya da 2-4 takım) ve karakter seçimi.
+          const kur = S.querySelector('.kacsec, .kisisec');
+          if (kur) {
+            const kac = [...kur.querySelectorAll('.kac')];
+            if (kac.length) { mark(kac[(window.__KAC != null ? window.__KAC : key.length) % kac.length]); return { act: 'click' }; }
+            const ks = [...kur.querySelectorAll('.kisi:not(:disabled)')]; if (!ks.length) return { act: 'wait' };
+            mark(ks[key.length % ks.length]); return { act: 'click' };
+          }
+          const grid = S.querySelector('.yopts');
+          if (!grid || grid.classList.contains('kilit') || S.querySelector('.ybant')) return { act: 'wait' };
+          const soru = txt(S.querySelector('.q h2'));
+          // Jokerler: açık olan her joker soru başına bir kez denenir (harcanmayan joker yeniden denenmez).
+          const j = [...S.querySelectorAll('.jokerler:not(.kapali) .joker:not(:disabled)')].find(b => !tried.has('jk|' + soru + '|' + b.className));
+          if (j) { tryAdd('jk|' + soru + '|' + j.className); mark(j); return { act: 'click', bilgi: 'joker' }; }
+          const free = [...grid.querySelectorAll('.opt')].filter(b => !b.disabled);
+          if (!free.length) return { act: 'wait' };
+          const ans = answerOf(k, S), right = free.find(b => txt(b.querySelector('.ot')) === ans);
+          let target = right || free[0];
+          // Yanlış cevap yolunu da dene: her beş sorudan biri ilk seferde bilerek yanlış cevaplanır.
+          if (right && soru.length % 5 === 0 && !tried.has('yn|' + soru)) { const w = free.find(b => b !== right); if (w) { target = w; tryAdd('yn|' + soru); } }
+          mark(target); return { act: 'click', bilgi: !right ? 'tahmin' : target === right ? 'doğru' : 'bilerek yanlış' };
+        }
         case 'kutu': {
           const grid = S.querySelector('.boxes');
           if (grid && shown(grid)) { const b = S.querySelector('.box:not(:disabled)'); if (!b) return { act: 'wait' }; mark(b); return { act: 'click' }; }

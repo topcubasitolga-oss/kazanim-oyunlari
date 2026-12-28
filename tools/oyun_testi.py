@@ -57,7 +57,7 @@ async def oyna(pg, url, key, yol, gid, kusur, sonuc, n):
                     kusur[("Tekrar oyna çalışmadı", "", "")].append(yer)
             return True
         if r["act"] == "click":
-            if not dinle:   # ilk soruda dinle ve seçenek hoparlörünü de dene
+            if not dinle and await pg.query_selector(".frame .stage .listen"):   # ilk soruda dinle ve seçenek hoparlörünü de dene
                 dinle = True
                 await mark_and_tap(pg, ".frame .stage .listen", kusur, yer + " (Dinle)")
                 await mark_and_tap(pg, ".frame .stage .ospk", kusur, yer + " (seçenek sesi)")
@@ -114,7 +114,7 @@ async def main():
             secim = [s for s in secim if s[0] in a.ders.split(",")]
         pi, pn = map(int, a.parca.split("/"))
         secim = secim[pi::pn]
-        oyunlar = a.oyun.split(",") if a.oyun else ["test", "kutu", "balon", "esle", "hafiza", "grup", "cark", "dy", "yarisma", "bul", "kart", "kostebek", "sirala", "labirent", "meyve"]
+        oyunlar = a.oyun.split(",") if a.oyun else ["zirve", "yarisma", "test", "kutu", "balon", "esle", "hafiza", "grup", "cark", "dy", "bul", "kart", "kostebek", "sirala", "labirent", "meyve"]
         print(f"{len(secim)} çıktı × {len(oyunlar)} oyun, ekran {W}x{H}", flush=True)
         kusur = Kusur(); sonuc = []; n = 0
         for ders, g, area, key in secim:

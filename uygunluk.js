@@ -3,7 +3,10 @@
    İlkeler:
    - Soru, eşleştirme, gruplama ve sıralama oyunları içerik yoksa açılmaz.
    - Hareketli hedefli oyunlar (Balon Patlat, Uçan Meyve, Labirent) kısa cevap ister; okuma metinli sorular bu oyunlara girmez.
-   - Yarışma süreyle oynanır; okuma metinli ya da sınıf düzeyine göre uzun sorular süre baskısıyla çözülmez.
+   - Yarışmalar (Zirve Yarışması, Bilgi Yarışması) en az 10 soruyla oynanır. Havuz çıktının bütün tohumlarındaki sorulardan ve
+     eşleştirme çiftlerinden türetilen sorulardan dolar; yetmezse aynı temadaki öbür çıktıların sorularıyla 10'a tamamlanır.
+     Soruların en az yarısı çıktının kendisinden gelmelidir.
+   - Bilgi Yarışması süreyle oynanır; okuma metinli ya da sınıf düzeyine göre uzun sorular süre baskısıyla çözülmez.
    - Doğru mu Yanlış mı oyununda olumsuz kurulu sorular (… değildir?) çifte olumsuzluk yaratır, kullanılmaz.
    - Hafıza Kartları kısa yazılı ya da resimli kartlarla oynanır; uzun tanımlar konum hatırlamayı okuma işine çevirir.
    - Köstebek Vur üç saniyede tanınabilecek kısa öğeler ister; işlem gerektiren öğeler bu oyuna girmez.
@@ -43,7 +46,8 @@ const UYGUN = (function () {
     kutu: { need: "quiz", min: 4 },
     cark: { need: "quiz", min: 4 },
     dy: { need: "quiz", min: 4, keep: q => !NEG.test(q.q), why: "Sorular olumsuz kurulu (…değildir?). Doğru-yanlış kararında çifte olumsuzluk kafa karıştırır." },
-    yarisma: { need: "quiz", min: 4, keep: (q, g) => !passage(q) && load(q) <= (LOAD[g] || 120), why: "Okuma metinli ya da uzun sorular süre baskısıyla çözülmemeli." },
+    zirve: { yaris: true },
+    yarisma: { yaris: true, keep: (q, g) => !passage(q) && load(q) <= (LOAD[g] || 120), why: "Okuma metinli ya da uzun sorular süre baskısıyla çözülmemeli." },
     balon: { need: "quiz", min: 4, keep: q => !passage(q) && shortOpts(q, 24), why: MOVE },
     meyve: { need: "quiz", min: 4, keep: q => !passage(q) && shortOpts(q, 20), why: MOVE },
     labirent: { need: "quiz", min: 4, keep: q => !passage(q) && shortOpts(q, 20), why: MOVE },
@@ -62,7 +66,48 @@ const UYGUN = (function () {
     const r = RULES[id], all = (o && o[r.need]) || [];
     return r.list ? r.list(all, grade) : r.keep ? all.filter(x => r.keep(x, grade)) : all.slice();
   }
-  /* pools: aynı çıktının (her tohumdan) havuzları. meta: { course, grade, text }.
+
+  /* Yarışma havuzu. pools: çıktının (her tohumdan) havuzları; kardes: aynı temadaki öbür çıktıların havuzları.
+     Dönüş: { qs: sorular, kendi: çıktının kendi soru sayısı (türetilenlerle), ek: temadan eklenen soru sayısı }.
+     Türetilen soru: eşleştirme çiftinin solu sorulur, sağı doğru cevaptır ({ pair: 1, lead: eşleştirme ipucu }).
+     Temadan eklenen soruda kaynak çıktının kodu durur ({ from: "HB.2.1.3" }). */
+  const YARIS = 10;
+  const qk = q => q.q + "|" + (q.e || "") + "|" + T(q.o[0]);
+  const pk = x => T(x) + "|" + (Array.isArray(x) ? x[1] || "" : "");
+  /* Eşleştirme çiftinden soru yalnızca eşi tartışmasız olan kümelerde türetilir: kümenin belirli bir yönergesi olmalı
+     (sözcük-resim, eş ve zıt anlamlı, işlem-sonuç, deyim-anlam...). Yönergesiz kavram-açıklama çiftlerinde ve
+     "birbirine uyan", "eşit olan" kümelerinde başka bir çiftin sağı da doğru sayılabilir; bunlar soruya çevrilmez. */
+  const VAGUE = /uyanları|eşit|eş değer|yanlış yazılış|maddeyle/i;
+  function fromPairs(o) {
+    const ps = (o && o.pairs) || [];
+    if (ps.length < 4 || !o.pairHint || VAGUE.test(o.pairHint)) return [];
+    // Yanlış seçenekler: sıradaki üç farklı eş (her açılışta aynı; süre kuralı gösterilen seçeneklere göre işler).
+    return ps.map((p, i) => {
+      const seen = new Set([pk(p[1])]), wrong = [];
+      for (let j = 1; j < ps.length && wrong.length < 3; j++) {
+        const x = ps[(i + j) % ps.length];
+        if (!seen.has(pk(x[1])) && pk(x[0]) !== pk(p[0])) { seen.add(pk(x[1])); wrong.push(x[1]); }
+      }
+      return { q: T(p[0]), e: Array.isArray(p[0]) ? p[0][1] || "" : "", o: [p[1]].concat(wrong), lead: o.pairHint, pair: 1 };
+    }).filter(q => q.o.length >= 3);
+  }
+  function havuz(id, pools, grade, kardes, hedef) {
+    const r = RULES[id] || {}, keep = r.keep, qs = [], seen = new Set();
+    const add = (q, tag) => { const k = qk(q); if (seen.has(k) || (keep && !keep(q, grade))) return false; seen.add(k); qs.push(tag ? Object.assign({}, q, tag) : q); return true; };
+    (pools || []).forEach(o => ((o && o.quiz) || []).forEach(q => add(q)));
+    (pools || []).forEach(o => fromPairs(o).forEach(q => add(q)));
+    const kendi = qs.length, want = Math.max(YARIS, hedef || 0);
+    // Temadan tamamlama: kardeş çıktılardan sırayla birer soru, hedefe varana dek.
+    if (kendi < want && kardes && kardes.length) {
+      const lists = kardes.map(k => ({ code: k.code, quiz: ((k.pool && k.pool.quiz) || []).slice() }));
+      for (let turn = 0, any = true; any && qs.length < want; turn++) {
+        any = false;
+        for (const l of lists) { if (qs.length >= want) break; const q = l.quiz[turn]; if (q) { any = true; add(q, { from: l.code }); } }
+      }
+    }
+    return { qs, kendi, ek: qs.length - kendi };
+  }
+  /* pools: aynı çıktının (her tohumdan) havuzları. meta: { course, grade, text, kardes }.
      Dönüş: { <şablon>: { ok, why } } */
   function judge(pools, meta) {
     const m = meta || {}, out = {};
@@ -71,6 +116,13 @@ const UYGUN = (function () {
       // Saygı kuralları içerikten önce gelir: gerekçe olarak da onlar gösterilir.
       if (m.course === "dkab" && SACRED.includes(id)) { out[id] = { ok: false, why: "Dinî kavram ve ifadeler vurma, patlatma ya da yakalama oyunlarında kullanılmaz." }; return; }
       if (id === "kostebek" && NATIONAL.test(m.text || "")) { out[id] = { ok: false, why: "Millî değerler ve semboller vurma oyununda kullanılmaz." }; return; }
+      if (r.yaris) {
+        const tam = h => h.kendi >= YARIS / 2 && h.qs.length >= YARIS;
+        // Süre kuralı yüzünden kapanıyorsa (süresiz havuz yeterliyken) gerekçe olarak o kural gösterilir.
+        out[id] = tam(havuz(id, pools, m.grade, m.kardes)) ? { ok: true, why: "" }
+          : { ok: false, why: r.keep && tam(havuz("zirve", pools, m.grade, m.kardes)) ? r.why : "Yarışma en az " + YARIS + " soru ister; bu çıktıda ve temasında yeterli soru yok." };
+        return;
+      }
       let ok = true, why = "";
       for (const o of pools) {
         const all = (o && o[r.need]) || [];
@@ -83,5 +135,5 @@ const UYGUN = (function () {
     });
     return out;
   }
-  return { judge, items, RULES };
+  return { judge, items, havuz, RULES, YARIS };
 })();

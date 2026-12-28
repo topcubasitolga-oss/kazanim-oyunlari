@@ -20,6 +20,8 @@ function add(pack, t, l) {
 const app = fs.readFileSync(__dirname + '/../app.js', 'utf8');
 for (const m of app.matchAll(/\{ id: "[^"]+", name: "([^"]+)", desc: "([^"]+)"/g)) add('ui', m[1] + '. ' + m[2], 'tr');
 for (const m of app.matchAll(/sayUI\("([^"]+)"\)/g)) add('ui', m[1], 'tr');
+// ui("...") ile işaretlenen cümleler: bir tabloda durup sonradan sayUI ile okunanlar (karakter sırası, kazanan, takım yönergeleri).
+for (const m of app.matchAll(/\bui\("([^"]+)"\)/g)) add('ui', m[1], 'tr');
 // Soru görselindeki metin: uzun metin "Metni dinle" ile, işlem soruyla birlikte okunur (app.js qeEl ile aynı kural).
 const isText = e => e.length > 24 && /[a-zçğıöşü]{3,}/i.test(e);
 let cikti = 0, bozuk = 0;

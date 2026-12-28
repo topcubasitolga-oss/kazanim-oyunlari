@@ -5,19 +5,20 @@ const load = require('./load.js');
 const files = ['ses.js', 'mufredat.js', 'kayit.js', 'uygunluk.js', 'data.js', 'data-mat.js', 'data-extra.js', 'icerik/eski.js', 'icerik/mat.js', 'icerik/hb.js', 'icerik/fen.js', 'icerik/sosyal.js', 'icerik/ihvd.js', 'icerik/trafik.js', 'icerik/dkab.js', 'icerik/ing.js', 'icerik/tr.js', 'icerik/sanat.js'];
 const X = load(files, ['MUF', 'BANK', 'UYGUN']);
 const IDS = Object.keys(X.UYGUN.RULES);
-const NAMES = { test: 'Bil Bakalım', kutu: 'Kutuyu Aç', balon: 'Balon Patlat', esle: 'Eşleştir', hafiza: 'Hafıza Kartları', grup: 'Grupla', cark: 'Çarkıfelek', dy: 'Doğru mu Yanlış mı', yarisma: 'Yarışma', bul: 'Eşini Bul', kart: 'Bilgi Kartları', kostebek: 'Köstebek Vur', sirala: 'Sırala', labirent: 'Labirent', meyve: 'Uçan Meyve' };
+const NAMES = { test: 'Bil Bakalım', kutu: 'Kutuyu Aç', balon: 'Balon Patlat', esle: 'Eşleştir', hafiza: 'Hafıza Kartları', grup: 'Grupla', cark: 'Çarkıfelek', dy: 'Doğru mu Yanlış mı', zirve: 'Zirve Yarışması', yarisma: 'Bilgi Yarışması', bul: 'Eşini Bul', kart: 'Bilgi Kartları', kostebek: 'Köstebek Vur', sirala: 'Sırala', labirent: 'Labirent', meyve: 'Uçan Meyve' };
 const rows = [];
 for (const [cid, cname, gs] of X.MUF.c) for (const [g, us] of gs) {
   const seen = {}; us.forEach(u => u[1].forEach(o => { seen[o[0]] = (seen[o[0]] || 0) + 1; }));
-  us.forEach((u, ai) => u[1].forEach(([code, text]) => {
+  us.forEach((u, ai) => { const hazir = u[1].map(([c]) => { const k = seen[c] > 1 ? c + '@' + (ai + 1) : c; return X.BANK.info(k).ready ? { code: c, key: k, pool: X.BANK.get(k, 0) } : null; });
+   u[1].forEach(([code, text]) => {
     const key = seen[code] > 1 ? code + '@' + (ai + 1) : code;
     const inf = X.BANK.info(key);
     if (!inf.ready) return;
     const gen = !!X.BANK.raw[key].gen;
     const pools = []; for (let s = 0; s < (gen ? X.BANK.SEEDS : 1); s++) pools.push(X.BANK.get(key, s));
-    const j = X.UYGUN.judge(pools, { course: cid, grade: g, text });
+    const j = X.UYGUN.judge(pools, { course: cid, grade: g, text, kardes: hazir.filter(r => r && r.key !== key) });
     rows.push({ key, ders: cid, sinif: g, tema: ai + 1, cikti: text, fit: pools[0].fit, j });
-  }));
+  }); });
 }
 const per = {}; IDS.forEach(id => { per[id] = 0; });
 rows.forEach(r => IDS.forEach(id => { if (r.j[id].ok) per[id]++; }));

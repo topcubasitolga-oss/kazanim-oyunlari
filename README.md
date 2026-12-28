@@ -1,6 +1,6 @@
 # Kazanım Oyunları
 
-Türkiye Yüzyılı Maarif Modeli öğrenme çıktılarına göre hazırlanmış, sesli ve görselli ilkokul oyunları. Öğretmen sınıfı, dersi, temayı ya da öğrenme alanını ve öğrenme çıktısını seçer; ardından o çıktıya uygun oyun şablonlarından birini açar (WordWall mantığı; 15 şablon var, her çıktıda yalnızca uyanlar gösterilir).
+Türkiye Yüzyılı Maarif Modeli öğrenme çıktılarına göre hazırlanmış, sesli ve görselli ilkokul oyunları. Öğretmen sınıfı, dersi, temayı ya da öğrenme alanını ve öğrenme çıktısını seçer; ardından o çıktıya uygun oyun şablonlarından birini açar (WordWall mantığı; 16 şablon var, her çıktıda yalnızca uyanlar gösterilir).
 
 **Durum:** taslak. Sorular öğretim programına göre hazırlandı ya da kurala göre üretiliyor; yayından önce uzman ekip onayından geçecek.
 
@@ -24,7 +24,15 @@ Bağlantılar paylaşılabilir: `#/sınıf/ders/tema/çıktı` (ör. `#/2/matema
 
 ## Şablonlar
 
-Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, Çarkıfelek, Doğru mu Yanlış mı, Yarışma, Eşini Bul, Bilgi Kartları, Köstebek Vur, Sırala, Labirent, Uçan Meyve.
+Yarışmalar: Zirve Yarışması, Bilgi Yarışması. Oyunlar: Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, Çarkıfelek, Doğru mu Yanlış mı, Eşini Bul, Bilgi Kartları, Köstebek Vur, Sırala, Labirent, Uçan Meyve.
+
+### Yarışmalar
+
+İki yarışma da tek ekranda oynanır (canlı, çok cihazlı oyun değildir) ve en az 10 soru ister. Oyuncu ya da takım dokuz 3B karakterden birini seçer.
+
+- **Zirve Yarışması:** jokerli bilgi yarışması. On basamak vardır; her doğru cevap karakteri dağda bir basamak çıkarır. 3. ve 7. basamak kamptır: yanlış cevapta son kampa (kamp yoksa dağın eteğine) dönülür, yanlış yapılan soru sıranın sonuna eklenir. Üç joker birer kez kullanılır: **Yarı yarıya** (iki seçenek kalır), **Seyirciye sor** (oy çubukları), **İbibik'e sor** (doğru seçeneği gösterir). Süre yoktur; oyun zirvede ya da 16 soru sorulunca biter. Zirve 3, 7. basamak ve üstü 2 yıldızdır.
+- **Bilgi Yarışması:** süreli yarışma (soru başına 20 saniye, 1. sınıfta 25). Tek başına ya da 2-4 takım sırayla oynar. Doğru cevap 50 puan, hız 50 puana kadar ek kazandırır; art arda doğrular seri puanı getirir (en çok 30). Her oyuncunun üç jokeri vardır: **Yarı yarıya**, **Süreyi durdur**, **Çift puan**. Sonunda karakterler kürsüye çıkar; tek kişilik oyunda en iyi puan cihazda saklanır.
+- **Soru havuzu** (`UYGUN.havuz`): çıktının bütün tohumlardaki soruları ve eşi tartışmasız eşleştirme kümelerinden (sözcük-resim, eş ve zıt anlamlı, işlem-sonuç, deyim-anlam gibi belirli yönergesi olanlar) türetilen sorular. Yönergesiz kavram-açıklama çiftleri soruya çevrilmez; çünkü başka bir çiftin sağı da doğru sayılabilir. Havuz 10'a ulaşmıyorsa aynı temadaki öbür hazır çıktıların sorularıyla 10'a tamamlanır; en az yarısı çıktının kendisinden gelmelidir. Eklenen soru sayısı başlangıç kartında, kaynağı sorunun altında yazar.
 
 ### Şablon uygunluğu
 
@@ -32,7 +40,7 @@ Her öğrenme çıktısında yalnızca içeriğine uyan şablonlar açılır (`u
 
 - **İçerik yoksa açılmaz.** Eşleştirme oyunları kavram çifti, Grupla ve Köstebek gruplama, Sırala doğal bir sıralama ister. İçerik üreteçleri ilgisiz dolgu koymaz: Türkçede eş/zıt anlamlı sözcük, sözcük-resim, hece ve cümle kurma içerikleri yalnızca süreç bileşenleri bunu istiyorsa eklenir; İngilizcede sözcük-resim eşleri dinleme, sesletim, okuma ve sözcük çıktılarında, sınıflama L3, R3 ve V1'de, cümle kurma G, W ve S3-S5'te, sıralı sözcükler (günler, aylar) V1'de kullanılır. Tek doğru sırası olmayan sıralamalar (çanta hazırlama, okul sonrası planı, kroki çizimi, levha grupları) kaldırıldı.
 - **Balon Patlat, Uçan Meyve, Labirent** kısa cevaplı (24/20 karakter) ve okuma metinsiz sorularla oynanır.
-- **Yarışma** süreli olduğu için okuma metinli sorular ve sınıf düzeyine göre uzun sorular (soru ve seçenekler toplamı 1. sınıfta 80, 4. sınıfta 140 karakteri geçen) girmez.
+- **Yarışmalar** en az 10 soru ister (yukarıdaki havuz kuralı). **Bilgi Yarışması** süreli olduğu için okuma metinli sorular ve sınıf düzeyine göre uzun sorular (soru ve seçenekler toplamı 1. sınıfta 80, 4. sınıfta 140 karakteri geçen) girmez; **Zirve Yarışması** süresizdir, bu sorular da sorulur.
 - **Doğru mu Yanlış mı** olumsuz kurulu soruları (…değildir?, yanlış yazılmıştır) kullanmaz.
 - **Hafıza Kartları** kısa kartlarla oynanır (1. sınıfta 12, 4. sınıfta 20 karakter; resimli kartta biraz daha uzun); yanlış yazılış içeren eşler hafıza oyununa girmez.
 - **Köstebek Vur** üç saniyede tanınacak kısa öğeler ister; işlem gerektiren öğeler (ör. 27 + 15) girmez. Yönergede grubun sorusu da okunur, hedef olumsuz adlı kategori (Yok, Olmaz, … değil) olmaz.
@@ -56,6 +64,10 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `tools/tek_dosya.py` | Siteyi Claude artifact'ı için tek sayfaya toplar (çizimler `emo-*.js` demetlerinde) |
 | `ses.js`, `ses/` | Hazır seslendirme: `ses/p/<paket>.mp3` sesler, `ses/i/<tema>.json` dizinler |
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
+| `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
+| `kaynak/3b/` | 3B sahnelerin Blender betikleri |
+| `tools/kart_resmi.py` | Yarışma kartlarının resimlerini sahne ve karakter dosyalarından derler |
+| `tools/ses_ui.py` | Yalnızca arayüz cümlelerinin ses paketini günceller |
 | `tools/ses_topla.js` → `tools/ses_uret.py` → `tools/ses_paket.py` → `tools/ses_denetle.js` | Seslendirme hattı: metinleri topla, seslendir, paketle, denetle |
 | `tools/okunus.py` | Sayı, kesir, saat, birim, işlem ve kısaltmaların okunuşu |
 | `tools/gorsel_yap.py` | 3B çizim setini üretir |
@@ -69,9 +81,10 @@ python3 -m http.server 8765 &
 python3 tools/oyun_testi.py --url http://127.0.0.1:8765/index.html --boyut 768x1024 --her 1
 ```
 
-Her ders-sınıftan öğrenme çıktısı seçer, 15 oyunun her birini başlatıp `tools/oyun_botu.js` ile oynar. Dokunmadan önce düğmenin
+Her ders-sınıftan öğrenme çıktısı seçer, 16 oyunun her birini başlatıp `tools/oyun_botu.js` ile oynar. Dokunmadan önce düğmenin
 üstünü başka bir öğenin kapatıp kapatmadığına, ekranda olup olmadığına bakar; sayfa hatalarını, yatay taşmayı, kesilen yazıları ve
 bitmeyen oyunları listeler. `--boyut 390x844` telefon, `1366x650` dizüstü için. `--parca 0/2` ve `1/2` ile iki parça paralel koşar.
+Yarışmalarda bot karakter ve oyun biçimi seçer (çıktıya göre tek ya da 2-4 takım), jokerleri dener, her beş sorudan birini bilerek yanlış cevaplar.
 
 ## Seslendirme
 
@@ -81,8 +94,11 @@ Oyunlardaki bütün cümleler (arayüz, oyun tanıtımları, sorular, seçenekle
 - Üretici havuzlar (Matematik, Türkçe, İngilizce) `kayit.js` içindeki 4 sabit tohumla üretilir; böylece her sorunun metni önceden bilinir.
 - Her metnin anahtarı `ses.js` içindeki `sesKey(dil, metin)` işlevidir. Tarayıcı, temanın dizininden paketi ve bayt aralığını bulur, sesi HTTP Range isteğiyle indirir.
 - İçerik değişince: `node tools/ses_topla.js liste.json`, `python3 tools/ses_uret.py liste.json onbellek/`, `python3 tools/ses_paket.py liste.json onbellek/`, `node tools/ses_denetle.js liste.json`.
+- Yalnızca arayüz cümleleri değiştiyse (`sayUI("...")`, `ui("...")`, oyun tanıtımları): `node tools/ses_topla.js liste.json`, `python3 tools/ses_ui.py liste.json`. Öbür paketlere dokunmaz.
 
 ## Görseller
+
+Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Ana sayfadaki katmanlı çizim Gemini ile üretildi.
 
 Emojiler oyun içinde 3B çizimlerle gösterilir: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 3D (MIT lisansı), bayraklar [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0). Aile ve arkadaş görselleri Fluent kişi çizimlerinden birleştirildi. Lisans metni: `img/e/LICENSE-fluentui-emoji.txt`.
 

@@ -178,7 +178,15 @@
     if (/\d/.test(e)) return h("div.qe.expr", e);
     return many ? h("div.qe.many", e) : h("div.qe", { "aria-hidden": "true" }, e);
   }
-  function hush() { clearAll(); SES.stop(); }
+  let ekran = 0;   // hush ile artar: eski oyunun bekleyen ses dönüşleri yeni ekrana dokunmasın
+  function hush() { ekran++; clearAll(); SES.stop(); }
+  // Söz bitince ve en az ms geçince devam eder; bu arada ekran değiştiyse hiç çalışmaz. Ses takılırsa 7 sn sonra yine de devam eder.
+  function sonra(soz, ms, fn) {
+    const e = ekran, bas = Date.now(); let oldu = false;
+    const git = () => { if (oldu || e !== ekran) return; oldu = true; fn(); };
+    Promise.resolve(soz).then(() => { if (e === ekran && !oldu) later(git, Math.max(0, bas + ms - Date.now())); });
+    later(git, ms + 7000);
+  }
 
   /* ---------- 3B görseller ----------
      Metindeki emojiler, varsa img/e/<kod>.webp çizimiyle değiştirilir (Microsoft Fluent Emoji 3D, MIT; bayraklar Twemoji, CC BY 4.0).
@@ -229,6 +237,8 @@
 
   /* ---------- oyun listesi ---------- */
   const GAMES = [
+    { id: "zirve", name: "Zirve Yarışması", desc: "Soruları bil, basamak basamak zirveye tırman. Üç jokerin var.", icon: "⛰️", needs: "quiz", yaris: true, play: playSummit },
+    { id: "yarisma", name: "Bilgi Yarışması", desc: "Hızlı cevapla, puan topla, kürsüye çık.", icon: "🏆", needs: "quiz", yaris: true, play: playShow },
     { id: "test", name: "Bil Bakalım", desc: "Soruyu dinle, doğru cevabı seç.", icon: "❓", needs: "quiz", play: playTest },
     { id: "kutu", name: "Kutuyu Aç", desc: "Bir kutu seç, içinden çıkan soruyu cevapla.", icon: "🎁", needs: "quiz", play: playBox },
     { id: "balon", name: "Balon Patlat", desc: "Doğru cevabı taşıyan balonu patlat.", icon: "🎈", needs: "quiz", play: playBalloon },
@@ -237,7 +247,6 @@
     { id: "grup", name: "Grupla", desc: "Her kartı doğru sepete koy.", icon: "🧺", needs: "groups", play: playGroup },
     { id: "cark", name: "Çarkıfelek", desc: "Çarkı çevir, gelen soruyu cevapla.", icon: "🎡", needs: "quiz", play: playWheel },
     { id: "dy", name: "Doğru mu Yanlış mı", desc: "Verilen cevap doğru mu? Karar ver.", icon: "✅", needs: "quiz", play: playTrueFalse },
-    { id: "yarisma", name: "Yarışma", desc: "Süre dolmadan cevapla, canlarını koru.", icon: "🏆", needs: "quiz", play: playShow },
     { id: "bul", name: "Eşini Bul", desc: "Üstteki kartın eşine dokun.", icon: "🔎", needs: "pairs", play: playFind },
     { id: "kart", name: "Bilgi Kartları", desc: "Kartı çevir, cevabı gör, kendini dene.", icon: "📇", needs: "pairs", play: playCards },
     { id: "kostebek", name: "Köstebek Vur", desc: "Yalnızca doğru köstebeklere dokun.", icon: "🕳️", needs: "groups", play: playMole },
@@ -249,9 +258,28 @@
 
   /* ---------- çizimler ---------- */
   const INK = "#1C1B4B";
-  const MASCOT = '<img alt="" src="' + ART.m_wave + '">';
-  document.documentElement.style.setProperty("--art-logo", 'url("' + (ART.logo || ART.m_wave) + '")');
-  ["hero", "sinif", "gok", "bahce", "masa"].forEach(k => document.documentElement.style.setProperty("--art-" + k, 'url("' + ART[k] + '")'));
+  /* 3B sahneler ve karakterler: Blender'da kodla modellenip çizildi (kaynak/3b). Oyun arka planları, dağ, kürsü img/s altında,
+     karakterler img/k altındadır (ad.webp: duruş, ad_z.webp: sevinç). Arka planlar style.css içinden çağrılır. */
+  const ui = s => s;   // sabit arayüz cümlesi: tools/ses_topla.js bu çağrıları da toplar, cümle sonradan sayUI ile okunur
+  const KISI = [
+    { id: "ibibik", ad: "İbibik", sira: ui("Sıra İbibik'te."), bir: ui("Birinci İbibik!") },
+    { id: "aslan", ad: "Aslan", sira: ui("Sıra Aslan'da."), bir: ui("Birinci Aslan!") },
+    { id: "panda", ad: "Panda", sira: ui("Sıra Panda'da."), bir: ui("Birinci Panda!") },
+    { id: "kurbaga", ad: "Kurbağa", sira: ui("Sıra Kurbağa'da."), bir: ui("Birinci Kurbağa!") },
+    { id: "fil", ad: "Fil", sira: ui("Sıra Fil'de."), bir: ui("Birinci Fil!") },
+    { id: "penguen", ad: "Penguen", sira: ui("Sıra Penguen'de."), bir: ui("Birinci Penguen!") },
+    { id: "tilki", ad: "Tilki", sira: ui("Sıra Tilki'de."), bir: ui("Birinci Tilki!") },
+    { id: "tavsan", ad: "Tavşan", sira: ui("Sıra Tavşan'da."), bir: ui("Birinci Tavşan!") },
+    { id: "baykus", ad: "Baykuş", sira: ui("Sıra Baykuş'ta."), bir: ui("Birinci Baykuş!") }
+  ];
+  const kisiSrc = (id, sevinc) => "img/k/" + id + (sevinc ? "_z" : "") + ".webp";
+  const kisiImg = (id, sevinc, cls) => h("img" + (cls ? "." + cls : ""), { src: kisiSrc(id, sevinc), alt: "", draggable: "false", decoding: "async" });
+  const SAHNE_RESMI = { zirve: ["gok", "dag"], yarisma: ["salon", "kursu"], test: ["sinif"], kutu: ["sinif"], dy: ["sinif"], bul: ["sinif"], cark: ["sinif"], balon: ["gok"], meyve: ["gok"],
+    kostebek: ["bahce"], grup: ["bahce"], sirala: ["bahce"], labirent: ["bahce"], esle: ["masa"], hafiza: ["masa"], kart: ["masa"] };
+  const yuklu = new Set();
+  function onYukle(list) { list.forEach(u => { if (!yuklu.has(u)) { yuklu.add(u); const im = new Image(); im.decoding = "async"; im.src = u; } }); }
+  const MASCOT = '<img alt="" src="' + kisiSrc("ibibik") + '">';
+  document.documentElement.style.setProperty("--art-logo", 'url("' + ART.logo + '")');
   const tile = (x, y, w, hh, f) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="8" fill="' + f + '" stroke="' + INK + '" stroke-width="4"/>';
   const THUMB = {
     test: tile(22, 10, 116, 30, "#fff") + '<text x="80" y="33" text-anchor="middle" font-size="22" font-weight="800" fill="' + INK + '">?</text>' + tile(14, 54, 38, 34, "#fff") + tile(61, 54, 38, 34, "#9BE14B") + '<path d="M71 71l7 7 12-14" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' + tile(108, 54, 38, 34, "#fff"),
@@ -263,14 +291,17 @@
   };
   THUMB.cark = '<circle cx="80" cy="52" r="42" fill="#fff" stroke="' + INK + '" stroke-width="4"/>' + ["#FF5E5B", "#FFC933", "#9BE14B", "#5CC8FF", "#F45DA5", "#FF9A2E"].map((c, i) => { const a0 = i * Math.PI / 3, a1 = (i + 1) * Math.PI / 3; return '<path d="M80 52L' + (80 + 40 * Math.cos(a0)).toFixed(1) + ' ' + (52 + 40 * Math.sin(a0)).toFixed(1) + 'A40 40 0 0 1 ' + (80 + 40 * Math.cos(a1)).toFixed(1) + ' ' + (52 + 40 * Math.sin(a1)).toFixed(1) + 'Z" fill="' + c + '" stroke="' + INK + '" stroke-width="2"/>'; }).join("") + '<circle cx="80" cy="52" r="8" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M72 2h16l-8 16z" fill="' + INK + '"/>';
   THUMB.dy = tile(30, 8, 100, 30, "#fff") + '<circle cx="48" cy="70" r="24" fill="#9BE14B" stroke="' + INK + '" stroke-width="4"/><path d="M37 70l8 8 14-16" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="112" cy="70" r="24" fill="#FF5E5B" stroke="' + INK + '" stroke-width="4"/><path d="M102 60l20 20M122 60l-20 20" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>';
-  THUMB.yarisma = '<path d="M56 14h48v26a24 24 0 0 1-48 0z" fill="#FFC933" stroke="' + INK + '" stroke-width="4"/><path d="M56 22H40c0 16 8 22 18 24M104 22h16c0 16-8 22-18 24" fill="none" stroke="' + INK + '" stroke-width="4"/><path d="M80 64v14M62 88h36v-10H62z" fill="#FF9A2E" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/>' + [20, 132, 146].map((x, i) => '<path d="M' + x + ' 14c-6-8-16 0-8 8l8 8 8-8c8-8-2-16-8-8z" fill="' + (i === 2 ? "#fff" : "#FF5E5B") + '" stroke="' + INK + '" stroke-width="3" transform="scale(.8) translate(' + (x * 0.25) + ' 4)"/>').join("");
+  THUMB.zirve = '<path d="M16 92L80 16l64 76z" fill="#5CC8FF" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/><path d="M80 16L62 37l10 6 8-8 8 8 10-6z" fill="#fff" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/><path d="M80 16V3" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/><path d="M81 3l15 5-15 5z" fill="#FF5E5B" stroke="' + INK + '" stroke-width="2.5" stroke-linejoin="round"/>'
+    + [[44, 76], [84, 64], [58, 51]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="30" height="9" rx="4.5" fill="#FFC933" stroke="' + INK + '" stroke-width="3"/>').join("") + '<path d="M8 94h144" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/>';
+  THUMB.yarisma = [[26, 52, 36, 40, "#5CC8FF", 2], [62, 34, 36, 58, "#FFC933", 1], [98, 62, 36, 30, "#FF9A2E", 3]].map(([x, y, w, hh, c, n]) => tile(x, y, w, hh, c) + '<text x="' + (x + w / 2) + '" y="' + (y + 23) + '" text-anchor="middle" font-size="17" font-weight="800" fill="' + INK + '">' + n + '</text>').join("")
+    + '<path d="M80 5l4.6 9.3 10.2 1.5-7.4 7.2 1.8 10.2L80 28.4l-9.2 4.8 1.8-10.2-7.4-7.2 10.2-1.5z" fill="#FF5E5B" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>';
   THUMB.bul = tile(50, 6, 60, 28, "#FFC933") + [0, 1, 2].map(i => tile(14 + i * 46, 50, 38, 38, i === 1 ? "#9BE14B" : "#fff")).join("") + '<circle cx="124" cy="24" r="12" fill="none" stroke="' + INK + '" stroke-width="4"/><path d="M133 33l10 10" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>';
   THUMB.kart = '<g transform="rotate(-8 80 50)">' + tile(40, 18, 80, 60, "#F45DA5") + '</g><g transform="rotate(5 80 50)">' + tile(40, 18, 80, 60, "#fff") + '<path d="M56 40h48M56 54h32" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/></g>';
   THUMB.kostebek = [0, 1, 2].map(i => '<ellipse cx="' + (32 + i * 48) + '" cy="78" rx="22" ry="10" fill="#6B4A2B" stroke="' + INK + '" stroke-width="4"/>').join("") + '<path d="M62 78V50a18 18 0 0 1 36 0v28z" fill="#B98556" stroke="' + INK + '" stroke-width="4"/><circle cx="73" cy="50" r="3.5" fill="' + INK + '"/><circle cx="87" cy="50" r="3.5" fill="' + INK + '"/><ellipse cx="80" cy="60" rx="6" ry="4" fill="#FF8FA3" stroke="' + INK + '" stroke-width="3"/><ellipse cx="80" cy="78" rx="22" ry="6" fill="#6B4A2B"/>';
   THUMB.sirala = [0, 1, 2, 3].map(i => tile(12 + i * 36, 62 - i * 14, 28, 26 + i * 14, ["#5CC8FF", "#9BE14B", "#FFC933", "#FF9A2E"][i]) + '<text x="' + (26 + i * 36) + '" y="82" text-anchor="middle" font-size="16" font-weight="800" fill="' + INK + '">' + (i + 1) + '</text>').join("");
   THUMB.labirent = tile(10, 8, 140, 84, "#F3E7B8") + '<path d="M40 8v30h30M70 62v30M100 38h20v24M10 62h30M100 8v10" fill="none" stroke="#3E9B4F" stroke-width="10" stroke-linecap="round"/><circle cx="26" cy="26" r="9" fill="#FFC933" stroke="' + INK + '" stroke-width="3"/><path d="M118 74h18v10h-18z" fill="#9BE14B" stroke="' + INK + '" stroke-width="3"/>';
   THUMB.meyve = [["#FF5E5B", 40, 34], ["#FF9A2E", 86, 62], ["#9BE14B", 128, 30]].map(([c, x, y]) => '<path d="M' + (x - 34) + ' ' + y + 'h12M' + (x - 38) + ' ' + (y + 8) + 'h10" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/><circle cx="' + x + '" cy="' + y + '" r="18" fill="' + c + '" stroke="' + INK + '" stroke-width="4"/><path d="M' + x + ' ' + (y - 18) + 'q6-10 12-6" fill="none" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>').join("");
-  function mascot(cls, pose) { const d = h("div.mascot" + (cls ? "." + cls : ""), { "aria-hidden": "true" }); d.innerHTML = '<img alt="" src="' + ART["m_" + (pose || (cls === "jump" ? "jump" : "wave"))] + '">'; return d; }
+  function mascot(cls, pose) { const d = h("div.mascot" + (cls ? "." + cls : ""), { "aria-hidden": "true" }); d.innerHTML = '<img alt="" src="' + kisiSrc(pose || "ibibik", cls === "jump") + '">'; return d; }
   // Şablon çizimleri ana sayfadaki resimli kitap görselinin yumuşak renkleriyle çizilir.
   const MUTE = { "#1C1B4B": "#24304A", "#FF5E5B": "#E8806A", "#FFC933": "#F1C463", "#9BE14B": "#A9C477", "#5CC8FF": "#86C2D0", "#F45DA5": "#E596AE",
     "#FF9A2E": "#E99A5C", "#3B4BE8": "#6478B8", "#12B5A6": "#6DAE9B", "#FFE7A3": "#F5E1AF", "#3E9B4F": "#6F9C5E", "#FF8FA3": "#EBA0A8" };
@@ -388,8 +419,11 @@
       const p = BANK.get(x.key) || { quiz: [], pairs: [], groups: [], orders: [], fit: null, fitNote: "" };
       // Şablonların açık olup olmadığı çıktının bütün tohumlarına bakılarak belirlenir; liste her açılışta aynı kalır.
       const raw = BANK.raw[x.key], pools = raw && raw.gen ? Array.from({ length: BANK.SEEDS }, (_, k) => BANK.get(x.key, k)) : [p];
-      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course,
-        uy: UYGUN.judge(pools, { course: x.course, grade: x.grade, text: x.text }) });
+      // Yarışmalar en az 10 soru ister; havuz yetmezse aynı temadaki öbür hazır çıktıların sorularıyla tamamlanır (uygunluk.js).
+      const c = COURSES.find(y => y.id === x.course), cg = c && c.grades.find(y => y.g === x.grade), ar = cg && cg.areas.find(a => a.no === x.area);
+      const kardes = (ar ? ar.outs : []).filter(y => y.key !== x.key && BANK.info(y.key).ready).map(y => ({ code: y.code, pool: BANK.get(y.key, 0) }));
+      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course, pools, kardes,
+        uy: UYGUN.judge(pools, { course: x.course, grade: x.grade, text: x.text, kardes }) });
     }
     SES.area(x.course + "-" + x.grade + "-" + x.area);
     return cur;
@@ -412,20 +446,24 @@
   const fits = o => GAMES.filter(g => o.uy && o.uy[g.id] && o.uy[g.id].ok);
   function gamesGrid(o) {
     const on = fits(o), off = GAMES.filter(g => !on.includes(g));
-    const box = h("div.games", on.map(g => {
-      const b = best[o.key + "|" + g.id] || 0;
-      return h("button.game." + g.id, { type: "button", onclick: () => launch(g, o) },
-        thumb(g.id),
-        h("span.ginfo", h("span.gname", g.name), h("span.gdesc", g.desc)),
-        h("span.gstars", { "aria-label": "En iyi sonuç: " + b + " yıldız" }, starStr(b)));
-    }));
-    if (!off.length) return box;
+    const yar = on.filter(g => g.yaris), oyun = on.filter(g => !g.yaris);
+    const stars = g => { const b = best[o.key + "|" + g.id] || 0; return h("span.gstars", { "aria-label": "En iyi sonuç: " + b + " yıldız" }, starStr(b)); };
+    // Yarışmalar: en az 10 soruyla oynanan iki büyük kart
+    const ust = yar.length ? h("div.yarislar", yar.map(g => h("button.game.yaris." + g.id, { type: "button", onclick: () => launch(g, o) },
+      h("span.yresim", { "aria-hidden": "true" }, h("img", { src: "img/s/kart_" + g.id + ".webp", alt: "", decoding: "async", width: "720", height: "450" })),
+      h("span.ginfo", h("span.gname", g.name), h("span.gdesc", g.desc), stars(g))))) : null;
+    const box = h("div.games", oyun.map(g => h("button.game." + g.id, { type: "button", onclick: () => launch(g, o) },
+      thumb(g.id),
+      h("span.ginfo", h("span.gname", g.name), h("span.gdesc", g.desc)),
+      stars(g))));
     // Aynı nedenle gizlenen şablonlar tek satırda: "Eşleştir, Hafıza Kartları · Bu çıktıda eşleştirilecek kavram çifti yok."
     const why = new Map();
     off.forEach(g => { const w = o.uy[g.id].why; why.set(w, (why.get(w) || []).concat(g.name)); });
-    return h("div.gamewrap", box,
-      h("details.gizli", h("summary", "Bu çıktıya uymayan " + off.length + " şablon gösterilmiyor"),
-        h("ul", [...why].map(([w, names]) => h("li", h("b", names.join(", ")), " · ", w)))));
+    return h("div.gamewrap",
+      ust ? h("h3.gbas", "Yarışmalar") : null, ust,
+      ust && oyun.length ? h("h3.gbas", "Oyunlar") : null, oyun.length ? box : null,
+      off.length ? h("details.gizli", h("summary", "Bu çıktıya uymayan " + off.length + " şablon gösterilmiyor"),
+        h("ul", [...why].map(([w, names]) => h("li", h("b", names.join(", ")), " · ", w)))) : null);
   }
   function showHome(focus) {
     hush();
@@ -548,7 +586,7 @@
         gamesBox,
         h("footer.dip",
           h("p.status", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
-          h("p.credits", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). 3B çizimler: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Ana sayfa çizimi: Gemini ile üretildi.")))
+          h("p.credits", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). Oyun sahneleri ve karakterler: Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Ana sayfa çizimi: Gemini ile üretildi.")))
     );
     // Seçimden sonra sayfa, yeni açılan bölüme kayar; odak oradaki ilk düğmeye geçer.
     const scroll = (el, block) => el && el.scrollIntoView({ block, behavior: still ? "auto" : "smooth" });
@@ -589,11 +627,20 @@
   function launch(g, o) {
     hush();
     curLang = o.lang || "tr";
+    onYukle((SAHNE_RESMI[g.id] || []).map(n => "img/s/" + n + ".webp"));
+    let bilgi = null;
+    if (g.yaris) {
+      // Sorular çıktının kendi havuzundan gelir; 10'a ulaşmıyorsa aynı temadaki öbür çıktılardan tamamlanır ve bu açıkça yazılır.
+      const hv = UYGUN.havuz(g.id, o.pools, o.grade, o.kardes);
+      bilgi = h("p.havuz", hv.ek ? hv.qs.length + " soru: " + hv.kendi + " tanesi bu çıktıdan, " + hv.ek + " tanesi aynı temadan." : hv.qs.length + " soruluk havuz.");
+      onYukle(KISI.map(k => kisiSrc(k.id)));
+    }
     shell(g, o, null, h("div.stage", h("div.startcard",
         mascot(),
         h("span.code", o.code),
         h("h2", g.name),
         h("p", g.desc),
+        bilgi,
         h("button.go.big", { type: "button", onclick: () => g.play(g, o) }, "▶ Başla"))));
     window.scrollTo(0, 0);
     sayUI(g.name + ". " + g.desc);
@@ -604,21 +651,23 @@
     const body = h("div.stage." + g.id);
     shell(g, o, dots, body);
     window.scrollTo(0, 0);
-    return { body, mark: (i, ok) => { const d = dots.children[i]; if (d) d.className = ok ? "ok" : "bad"; } };
+    return { body, dots, mark: (i, ok) => { const d = dots.children[i]; if (d) d.className = ok ? "ok" : "bad"; } };
   }
-  function finish(g, o, body, score, total, stars, line) {
+  function finish(g, o, body, score, total, stars, line, ek) {
+    ek = ek || {};
     stars = stars || (score / total >= 0.85 ? 3 : score / total >= 0.6 ? 2 : 1);
     saveBest(o.key + "|" + g.id, stars);
     clearAll(); beep(true); confetti();
-    if (stars === 3) sayUI("Harika! Üç yıldız kazandın."); else sayUI("Tebrikler! Oyunu bitirdin.");
-    body.replaceChildren(h("div.end",
-      mascot("jump"),
-      h("div.bigstars", { "aria-label": stars + " yıldız" }, starStr(stars)),
-      h("h2", stars === 3 ? "Harika!" : stars === 2 ? "Çok iyi!" : "Oyunu bitirdin!"),
-      h("p", line || ("İlk denemede doğru: " + score + " / " + total)),
-      h("div.endbtns",
-        h("button.go", { type: "button", onclick: () => g.play(g, o) }, "Tekrar oyna"),
-        h("button.go.alt", { type: "button", onclick: () => showGames(o) }, "Başka oyun seç"))));
+    if (ek.soz) sayUI(ek.soz); else if (stars === 3) sayUI("Harika! Üç yıldız kazandın."); else sayUI("Tebrikler! Oyunu bitirdin.");
+    body.replaceChildren(h("div.end" + (ek.cls ? "." + ek.cls : ""),
+      ek.ust || mascot("jump", ek.kisi),
+      h("div.endic",
+        h("div.bigstars", { "aria-label": stars + " yıldız" }, starStr(stars)),
+        h("h2", ek.baslik || (stars === 3 ? "Harika!" : stars === 2 ? "Çok iyi!" : "Oyunu bitirdin!")),
+        h("p", line || ("İlk denemede doğru: " + score + " / " + total)),
+        h("div.endbtns",
+          h("button.go", { type: "button", onclick: () => g.play(g, o) }, "Tekrar oyna"),
+          h("button.go.alt", { type: "button", onclick: () => showGames(o) }, "Başka oyun seç")))));
   }
 
   /* ---------- soru bileşeni ---------- */
@@ -873,22 +922,308 @@
     })();
   }
 
-  /* ---------- 9. Yarışma ---------- */
+  /* ---------- yarışmaların ortak parçaları ----------
+     Zirve Yarışması ve Bilgi Yarışması en az 10 soruyla oynanır. Soru havuzu uygunluk.js içindeki UYGUN.havuz ile kurulur:
+     çıktının bütün tohumlardaki soruları, eşi tartışmasız çiftlerden türetilen sorular, yetmezse aynı temadan eklenenler. */
+  // Havuzdan n soru: önce çıktının kendi soruları, yetmezse aynı temadan eklenenler; sıra her oyunda karışır.
+  function yarisSorulari(g, o, n) {
+    const hv = UYGUN.havuz(g.id, o.pools, o.grade, o.kardes);
+    const kendi = shuffle(hv.qs.filter(q => !q.from)), ek = shuffle(hv.qs.filter(q => q.from));
+    return shuffle(kendi.slice(0, n).concat(ek.slice(0, Math.max(0, n - kendi.length))));
+  }
+  let sonKisi = "ibibik";
+  try { sonKisi = localStorage.getItem("ko-kisi") || "ibibik"; } catch (e) {}
+  function kisiHatirla(k) { sonKisi = k.id; try { localStorage.setItem("ko-kisi", k.id); } catch (e) {} }
+  // Karakter seçimi. alinmis: başka takımın seçtiği karakterler (seçilemez).
+  function kisiSec(baslik, alinmis, sec) {
+    return h("div.kisisec", h("p.lead", baslik),
+      h("div.kisiler", KISI.map(k => h("button.kisi" + (alinmis.has(k.id) ? ".alindi" : "") + (k.id === sonKisi && !alinmis.size ? ".son" : ""),
+        { type: "button", disabled: alinmis.has(k.id) ? "" : null, onclick: () => { beep(true); sec(k); } }, kisiImg(k.id), h("span", k.ad)))));
+  }
+  const IKON = {
+    yari: '<rect x="2.5" y="4" width="8.5" height="16" rx="3" fill="currentColor"/><rect x="13.5" y="5" width="8" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.6"/>',
+    seyirci: '<rect x="3" y="12" width="4.6" height="8.5" rx="1.6" fill="currentColor"/><rect x="9.7" y="4" width="4.6" height="16.5" rx="1.6" fill="currentColor"/><rect x="16.4" y="9" width="4.6" height="11.5" rx="1.6" fill="currentColor"/>',
+    don: '<circle cx="12" cy="13.5" r="7.6" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M10 10.6v5.8M14 10.6v5.8M9.5 2.6h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    cift: '<path d="M4 8.5l7 7M11 8.5l-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14.2 9.6c.3-2 4.9-2.4 5.2.2.2 1.9-3.2 3.3-5.3 5.9h5.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+  };
+  /* Joker düğmeleri. tanim: [{ id, ad, kullan }]; hak: { id: true/false } (oyuncunun kalan jokerleri).
+     kullan() false dönerse joker harcanmaz (ör. iki seçenek kalmışken yarı yarıya). Her joker bir kez kullanılır. */
+  function jokerBar(tanim, hak) {
+    let acik = true;
+    const el = h("div.jokerler", { role: "group", "aria-label": "Jokerler" });
+    const dug = tanim.map(j => {
+      const ik = h("span.jik", { "aria-hidden": "true" });
+      if (j.id === "ibibik") ik.append(kisiImg("ibibik")); else ik.innerHTML = '<svg viewBox="0 0 24 24">' + IKON[j.id] + "</svg>";
+      const b = h("button.joker.j-" + j.id + (hak[j.id] ? "" : ".bitti"), { type: "button", disabled: hak[j.id] ? null : "", "aria-label": j.ad + " jokeri", onclick: () => {
+        if (!acik || !hak[j.id] || j.kullan() === false) return;
+        hak[j.id] = false; b.classList.add("bitti"); b.disabled = true; beep(true);
+      } }, ik, h("span.jad", j.ad));
+      return b;
+    });
+    el.append(...dug);
+    return { el, kapat() { acik = false; el.classList.add("kapali"); } };
+  }
+  /* Yarışma sorusu: tek dokunuşla cevaplanır, seçim kısa bir bekleyişten sonra açıklanır.
+     ayar: { bekle: seçimle sonuç arasındaki süre (ms), secince: dokunulduğu anda çağrılır (süreyi durdurmak için) }.
+     Jokerler için: yari (iki seçenek kalana dek yanlışları eler), ipucu (doğru seçeneği gösterir), oyla (seyirci çubukları). */
+  function quizCard(q, onPick, ayar) {
+    ayar = ayar || {};
+    const opts = shuffle(q.o.map((x, i) => Object.assign(norm(x), { ok: i === 0 })));
+    const dogru = opts.findIndex(x => x.ok);
+    let done = false;
+    // Kısa cevaplar (tek sözcük, sayı, resim) yan yana dizilir; uzun cevaplar alt alta kalır.
+    const kisa = opts.every(x => Array.from(x.t).length <= 14);
+    const grid = h("div.yopts.n" + opts.length + (kisa ? ".kisa" : ""));
+    const btns = opts.map((op, k) => {
+      const b = h("button.opt", { type: "button", onclick: () => sec(k) },
+        h("b.harf", { "aria-hidden": "true" }, "ABCD"[k] || ""),
+        op.e ? h("span.oe", { "aria-hidden": "true" }, op.e) : null,
+        h("span.ot" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t),
+        h("i.oy", { "aria-hidden": "true" }));
+      grid.append(h("div.optw", b,
+        q.so !== 0 && speakable(op.t) ? h("button.ospk", { type: "button", "aria-label": op.t + " seçeneğini dinle", onclick: () => say(op.t) }, "🔊") : null));
+      return b;
+    });
+    const acikOpts = () => opts.filter((_, k) => !btns[k].disabled);
+    const metin = () => [q.lead, exprOf(q.e), q.q].concat(q.so === 0 ? [] : acikOpts().map(x => x.t));
+    function ac(k) {
+      btns.forEach(b => { b.classList.remove("sec"); b.parentNode.classList.remove("ipucu"); });
+      if (k >= 0 && k !== dogru) btns[k].classList.add("bad");
+      btns[dogru].classList.add("ok");
+    }
+    function sec(k) {
+      if (done || btns[k].disabled) return;
+      done = true; grid.classList.add("kilit"); btns[k].classList.add("sec");
+      if (ayar.secince) ayar.secince();
+      later(() => { ac(k); beep(k === dogru); onPick(k === dogru); }, ayar.bekle || 0);
+    }
+    // Klavye: A-D ya da 1-4 (akıllı tahta ve bilgisayar için)
+    if (onKey) document.removeEventListener("keydown", onKey);
+    onKey = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+      const c = String(e.key).toLocaleLowerCase("tr"), n = c.length === 1 ? Math.max("abcd".indexOf(c), "1234".indexOf(c)) : -1;
+      if (n >= 0 && n < btns.length) sec(n);
+    };
+    document.addEventListener("keydown", onKey);
+    const el = h("div.ysoru",
+      h("div.q", q.lead ? h("p.qlead", q.lead) : null, qeEl(q.e), h("h2", q.q),
+        h("button.listen", { type: "button", onclick: () => say(metin()) }, "🔊 Dinle")),
+      grid);
+    return {
+      el,
+      bitti: () => done,
+      kalan: () => acikOpts().length,
+      oku() { warm(metin()); return say([q.lead, exprOf(q.e), q.q]); },
+      // Süre doldu: seçim kapanır, doğru cevap gösterilir.
+      kapat() { if (done) return; done = true; grid.classList.add("kilit"); ac(-1); },
+      yari() {
+        const yanlis = shuffle(opts.map((_, k) => k).filter(k => k !== dogru && !btns[k].disabled));
+        yanlis.slice(0, Math.max(0, acikOpts().length - 2)).forEach(k => { btns[k].disabled = true; btns[k].parentNode.classList.add("gitti"); });
+      },
+      ipucu() { btns[dogru].parentNode.classList.add("ipucu"); },
+      // Seyirci oyu: en çok oy her zaman doğru cevaptadır; kalan oy açık yanlışlara rastgele dağılır.
+      oyla() {
+        const acik = opts.map((_, k) => k).filter(k => !btns[k].disabled), yan = acik.filter(k => k !== dogru);
+        const pay = {}; let kal = 100 - (yan.length <= 1 ? 68 : 52) - Math.floor(Math.random() * 14);
+        pay[dogru] = 100 - kal;
+        yan.forEach((k, i) => { const v = i === yan.length - 1 ? kal : Math.floor(kal * (0.35 + Math.random() * 0.3)); pay[k] = v; kal -= v; });
+        grid.classList.add("oylu");
+        acik.forEach(k => { btns[k].style.setProperty("--oy", pay[k] + "%"); btns[k].querySelector(".oy").textContent = "%" + pay[k]; });
+      }
+    };
+  }
+
+  /* ---------- Zirve Yarışması ----------
+     On basamaklı bilgi yarışması. Her doğru cevap karakteri bir basamak yukarı çıkarır. 3. ve 7. basamak kamptır:
+     yanlış cevapta son kampa (kamp yoksa dağın eteğine) dönülür ve o soru sıranın sonuna eklenir.
+     Üç joker birer kez kullanılır: yarı yarıya, seyirciye sor, İbibik'e sor. Süre yoktur.
+     Oyun zirvede ya da SORU_HAKKI kadar soru sorulunca biter. DAG: basamakların dağ resmindeki yeri (yüzde; 0 dağın eteği). */
+  const DAG = [[6, 96.5], [14.1, 88.0], [34.5, 82.2], [60.0, 74.0], [75.6, 64.7], [62.3, 57.6], [42.9, 49.8], [32.2, 42.1], [42.0, 34.7], [52.4, 27.4], [50.0, 15.3]];
+  const KAMP = [3, 7], BASAMAK = 10, SORU_HAKKI = 16;
+  function playSummit(g, o) {
+    hush();
+    shell(g, o, null, h("div.stage.kur", kisiSec("Karakterini seç.", new Set(), k => { kisiHatirla(k); basla(k); })));
+    window.scrollTo(0, 0);
+    sayUI("Karakterini seç.");
+    function basla(kisi) {
+      hush();
+      const kuyruk = yarisSorulari(g, o, SORU_HAKKI);
+      const st = stage(g, o, BASAMAK);
+      let adim = 0, kamp = 0, sorulan = 0, kart = null;
+      const hak = { yari: true, seyirci: true, ibibik: true };
+      const cls = i => (KAMP.includes(i) ? ".kamp" : "") + (i === BASAMAK ? ".zirve" : "");
+      // Geniş ekran: dağ ve tırmanan karakter. Dar ekran: yatay basamak şeridi.
+      const figur = kisiImg(kisi.id, false, "figur");
+      const rozet = DAG.slice(1).map((p, i) => h("i.rz" + cls(i + 1), { style: "left:" + p[0] + "%;top:" + p[1] + "%" }, String(i + 1)));
+      const dag = h("div.dag", { "aria-hidden": "true" }, h("img.dagim", { src: "img/s/dag.webp", alt: "", draggable: "false" }), rozet, figur);
+      const serit = h("div.serit", { "aria-hidden": "true" }, Array.from({ length: BASAMAK }, (_, i) => h("i" + cls(i + 1), String(i + 1))), kisiImg(kisi.id, false, "sfigur"));
+      const durum = h("p.zdurum", { "aria-live": "polite" });
+      const jyer = h("div.jyer"), soru = h("div.zsoru");
+      st.body.append(h("div.zsol", h("div.zust", durum, jyer), serit, soru), dag);
+      function yerles(sevinc) {
+        const p = DAG[adim];
+        figur.style.left = p[0] + "%"; figur.style.top = p[1] + "%"; figur.src = kisiSrc(kisi.id, sevinc);
+        rozet.forEach((r, i) => { r.classList.toggle("gecti", i < adim); r.classList.toggle("simdi", i + 1 === adim); });
+        [...st.dots.children].forEach((d, i) => { d.className = i < adim ? "ok" : ""; });
+        serit.style.setProperty("--a", adim);
+        [...serit.querySelectorAll("i")].forEach((d, i) => d.classList.toggle("gecti", i < adim));
+        durum.replaceChildren(h("b", "Basamak " + adim + " / " + BASAMAK), h("span", "Kalan soru: " + (SORU_HAKKI - sorulan)));
+      }
+      function bitir() {
+        const zirve = adim >= BASAMAK;
+        finish(g, o, st.body, adim, BASAMAK, zirve ? 3 : adim >= KAMP[1] ? 2 : 1,
+          zirve ? "Zirveye " + sorulan + " soruda ulaştın." : adim + ". basamağa kadar tırmandın.",
+          { kisi: kisi.id, baslik: zirve ? "Zirvedesin!" : adim >= KAMP[1] ? "Çok iyi!" : "Oyunu bitirdin!", soz: zirve ? ui("Zirveye ulaştın! Üç yıldız kazandın.") : null });
+      }
+      function sor() {
+        clearAll();
+        if (adim >= BASAMAK || sorulan >= SORU_HAKKI || !kuyruk.length) return bitir();
+        const q = kuyruk.shift(); sorulan++;
+        kart = quizCard(q, ok => cevap(q, ok), { bekle: 700 });
+        const jb = jokerBar([
+          { id: "yari", ad: "Yarı yarıya", kullan: () => { if (kart.bitti() || kart.kalan() <= 2) return false; kart.yari(); sayUI("Yarı yarıya. İki seçenek kaldı."); } },
+          { id: "seyirci", ad: "Seyirciye sor", kullan: () => { if (kart.bitti()) return false; kart.oyla(); sayUI("Seyirciye sordun. En uzun çubuk seyircinin cevabı."); } },
+          { id: "ibibik", ad: "İbibik'e sor", kullan: () => { if (kart.bitti()) return false; kart.ipucu(); sayUI("İbibik diyor ki: Bence doğru cevap bu."); } }
+        ], hak);
+        jyer.replaceChildren(jb.el);
+        soru.replaceChildren(kart.el);
+        if (q.from) soru.append(h("p.temadan", "Bu soru aynı temadaki " + q.from + " çıktısından."));
+        yerles(false);
+        kart.oku();
+      }
+      function cevap(q, ok) {
+        if (ok) {
+          adim++; yerles(true);
+          figur.classList.add("zipla"); later(() => figur.classList.remove("zipla"), 800);
+          if (adim >= BASAMAK) return later(bitir, 1500);
+          if (KAMP.includes(adim)) { kamp = adim; return sonra(sayUI("Kampa ulaştın. Yanlış yapsan da buradan devam edersin."), 1600, sor); }
+          return later(sor, 1300);
+        }
+        // Doğru cevap bir süre görünür, sonra karakter kampa iner.
+        kuyruk.push(q);
+        later(() => {
+          const indi = adim > kamp; adim = kamp; yerles(false);
+          sonra(sayUI(!indi ? ui("Yanlış oldu. Bir daha dene.") : kamp ? ui("Yanlış oldu. Kampa geri döndün.") : ui("Yanlış oldu. Dağın eteğine geri döndün.")), 1400, sor);
+        }, 1500);
+      }
+      sor();
+    }
+  }
+
+  /* ---------- Bilgi Yarışması ----------
+     Tek ekranda oynanan süreli yarışma: tek başına ya da 2-4 takım sırayla cevaplar; herkesin ayrı cihazı olması gerekmez.
+     Doğru cevap 50 puan, hız 50 puana kadar ek kazandırır; art arda doğrular seri puanı getirir (en çok 30).
+     Her oyuncunun üç jokeri vardır: yarı yarıya, süreyi durdur, çift puan. Sonunda karakterler kürsüye çıkar.
+     KURSU: karakterlerin kürsü resmindeki yeri (yüzde): 1., 2., 3. basamak ve yerdeki 4. sıra. */
+  const KURSU = [[43.0, 24.4], [17.2, 43.1], [68.7, 54.8], [94.3, 84.1]];
+  let rekor = {};
+  try { rekor = JSON.parse(localStorage.getItem("ko-puan") || "{}") || {}; } catch (e) { rekor = {}; }
   function playShow(g, o) {
-    const pool = use(g, o), qs = pick(pool, Math.min(8, pool.length));
-    const st = stage(g, o, qs.length);
-    const LIMIT = 20; let i = 0, lives = 3, points = 0, right = 0;
-    const hud = h("div.hud"), area = h("div.boxpanel");
-    st.body.append(hud, area);
-    (function next() {
-      clearAll();
-      if (i >= qs.length || lives <= 0) return finish(g, o, st.body, right, qs.length, null, points + " puan · " + right + " / " + qs.length + " doğru");
-      let left = LIMIT, over = false;
-      const bar = h("i"); const draw = () => { hud.replaceChildren(h("span.lives", "❤️".repeat(lives) + "🤍".repeat(3 - lives)), h("div.timer", bar), h("span.points", points + " puan")); bar.style.width = (left / LIMIT * 100) + "%"; };
-      draw();
-      const id = setInterval(() => { left--; bar.style.width = (left / LIMIT * 100) + "%"; if (left <= 0 && !over) { over = true; clearInterval(id); lives--; beep(false); st.mark(i, false); i++; next(); } }, 1000); T.push(id);
-      askQuestion(area, qs[i], ok => { if (over) return; over = true; clearInterval(id); if (ok) { right++; points += 10 + left; } else lives--; st.mark(i, ok); i++; next(); }, true);
-    })();
+    hush();
+    const SURE = o.grade === 1 ? 25 : 20;
+    const havuz = UYGUN.havuz(g.id, o.pools, o.grade, o.kardes).qs.length;
+    const herBiri = n => n === 1 ? Math.min(10, havuz) : Math.floor(Math.min(havuz, 12) / n);
+    const kur = el => { shell(g, o, null, h("div.stage.kur", el)); window.scrollTo(0, 0); };
+    const DIZI = ["ibibik", "aslan", "panda", "tilki"];
+    kur(h("div.kacsec", h("p.lead", "Nasıl yarışmak istersin?"),
+      h("div.kaclar", [1, 2, 3, 4].map(n => h("button.kac.k" + n, { type: "button", onclick: () => { beep(true); kisiler(n); } },
+        h("span.kfig", { "aria-hidden": "true" }, DIZI.slice(0, n).map(id => kisiImg(id))),
+        h("b", n === 1 ? "Tek başıma" : n + " takım"),
+        h("small", n === 1 ? herBiri(1) + " soru" : "Sırayla, takım başına " + herBiri(n) + " soru"))))));
+    sayUI("Nasıl yarışmak istersin?");
+
+    function kisiler(n) {
+      const oy = [], alinmis = new Set();
+      const SOZ = [ui("Birinci takım, karakterini seç."), ui("İkinci takım, karakterini seç."), ui("Üçüncü takım, karakterini seç."), ui("Dördüncü takım, karakterini seç.")];
+      (function sec() {
+        if (oy.length >= n) return basla(oy);
+        const soz = n === 1 ? ui("Karakterini seç.") : SOZ[oy.length];
+        kur(kisiSec(soz, alinmis, k => {
+          if (n === 1) kisiHatirla(k);
+          alinmis.add(k.id); oy.push({ k, puan: 0, seri: 0, dogru: 0, hak: { yari: true, don: true, cift: true } }); sec();
+        }));
+        sayUI(soz);
+      })();
+    }
+
+    function basla(oy) {
+      hush();
+      const n = oy.length, qs = yarisSorulari(g, o, herBiri(n) * n);
+      const st = stage(g, o, qs.length);
+      let i = 0, dogruSay = 0;
+      const tablo = h("div.ytablo"), sn = h("b", String(SURE)), bar = h("i"), sayac = h("div.ysayac", sn, h("div.timer", bar));
+      const jyer = h("div.jyer"), alan = h("div.yalan");
+      st.body.append(h("div.yust", tablo, jyer), sayac, alan);
+      function tabloCiz(aktif, arti) {
+        tablo.replaceChildren(...oy.map((p, k) => h("div.yoyuncu" + (k === aktif ? ".sira" : ""),
+          h("span.kafa", kisiImg(p.k.id)), h("span.yad", p.k.ad), h("b.ypuan", String(p.puan)),
+          p.seri >= 2 ? h("span.yseri", p.seri + " seri") : null,
+          k === aktif && arti ? h("span.yarti", "+" + arti) : null)));
+      }
+      function sira() {
+        clearAll();
+        if (i >= qs.length) return kursu();
+        const a = i % n, p = oy[a];
+        tabloCiz(a); jyer.replaceChildren(); sayac.className = "ysayac"; sn.textContent = String(SURE);
+        bar.style.transition = "none"; bar.style.width = "100%"; void bar.offsetWidth; bar.style.transition = "";   // çubuk eski sorudan kayarak dolmasın
+        if (n === 1) return soru(a, null);
+        // Takım oyununda önce sıranın kimde olduğu gösterilir.
+        alan.replaceChildren(h("div.ybant", kisiImg(p.k.id, true), h("p.lead", p.k.sira.replace(/\.$/, ""))));
+        sonra(sayUI(p.k.sira), 1500, () => soru(a, null));
+      }
+      function soru(a) {
+        const p = oy[a], q = qs[i];
+        let kalan = SURE, dondu = false, cift = false, kapandi = false;
+        const ciz = () => { bar.style.width = (kalan / SURE * 100) + "%"; sn.textContent = String(kalan); sayac.classList.toggle("az", kalan <= 5 && !dondu); };
+        const kart = quizCard(q, ok => sonuc(ok), { bekle: 500, secince: () => clearInterval(id) });
+        const jb = jokerBar([
+          { id: "yari", ad: "Yarı yarıya", kullan: () => { if (kart.bitti() || kart.kalan() <= 2) return false; kart.yari(); sayUI("Yarı yarıya. İki seçenek kaldı."); } },
+          { id: "don", ad: "Süreyi durdur", kullan: () => { if (kart.bitti()) return false; dondu = true; sayac.classList.add("dondu"); sayac.classList.remove("az"); sayUI("Süre durdu. Rahatça düşün."); } },
+          { id: "cift", ad: "Çift puan", kullan: () => { if (kart.bitti()) return false; cift = true; sayac.classList.add("cift"); sayUI("Çift puan! Bu soru iki kat puan kazandırır."); } }
+        ], p.hak);
+        jyer.replaceChildren(jb.el);
+        alan.replaceChildren(kart.el);
+        if (q.from) alan.append(h("p.temadan", "Bu soru aynı temadaki " + q.from + " çıktısından."));
+        ciz(); kart.oku();
+        const id = setInterval(() => {
+          if (dondu || kart.bitti()) return;
+          kalan--; ciz();
+          if (kalan <= 0) { clearInterval(id); kart.kapat(); beep(false); sayUI("Süre doldu."); sonuc(false); }
+        }, 1000); T.push(id);
+        function sonuc(ok) {
+          if (kapandi) return; kapandi = true;
+          jb.kapat();
+          let arti = 0;
+          if (ok) {
+            p.dogru++; dogruSay++; p.seri++;
+            arti = (50 + Math.round(50 * kalan / SURE / 5) * 5 + Math.min(30, 10 * (p.seri - 1))) * (cift ? 2 : 1);
+            p.puan += arti;
+            if (p.seri === 3) sayUI("Seri yaptın!");
+          } else p.seri = 0;
+          st.mark(i, ok); tabloCiz(a, arti);
+          i++; later(sira, ok ? 1700 : 2600);
+        }
+      }
+      function kursu() {
+        const sirali = oy.slice().sort((x, y) => y.puan - x.puan || y.dogru - x.dogru);
+        const berabere = n > 1 && sirali[0].puan === sirali[1].puan;
+        const el = h("div.kursu", { "aria-hidden": "true" }, h("img.kursuim", { src: "img/s/kursu.webp", alt: "", draggable: "false" }),
+          sirali.map((p, yer) => h("div.kf.y" + (yer + 1), { style: "left:" + KURSU[yer][0] + "%;top:" + KURSU[yer][1] + "%" },
+            h("b.kpuan", String(p.puan)), kisiImg(p.k.id, yer === 0 || (berabere && p.puan === sirali[0].puan)))));
+        let satir, baslik = null, soz = null;
+        if (n === 1) {
+          const p = oy[0], eski = rekor[o.key] || 0;
+          if (p.puan > eski) { rekor[o.key] = p.puan; try { localStorage.setItem("ko-puan", JSON.stringify(rekor)); } catch (e) {} }
+          satir = p.puan + " puan · " + dogruSay + " / " + qs.length + " doğru" + (p.puan > eski && eski ? " · Yeni rekor!" : eski ? " · En iyi puanın: " + Math.max(eski, p.puan) : "");
+        } else {
+          baslik = berabere ? "Berabere!" : "Birinci: " + sirali[0].k.ad;
+          satir = sirali.map(p => p.k.ad + " " + p.puan).join(" · ");
+          soz = berabere ? ui("Yarışma bitti. Birincilik paylaşıldı.") : [ui("Yarışma bitti."), sirali[0].k.bir];
+        }
+        finish(g, o, st.body, dogruSay, qs.length, null, satir, { ust: el, cls: "kursulu", baslik, soz });
+      }
+      sira();
+    }
   }
 
   /* ---------- 10. Eşini Bul ---------- */
