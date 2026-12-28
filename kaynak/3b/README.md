@@ -10,6 +10,8 @@ kare.py, ciz.py) gerekir; araç kutusu bu depoda yoktur.
 | `ko_ciz.py` | Çizer: `python ko_ciz.py sinif,gok onizleme` ya da `python ko_ciz.py dag son 900`. `cikti/<ad>.json` noktaların resimdeki yerini verir. |
 | `ko_tavus.py` | Tavus, sitenin kahramanı: `python ko_tavus.py 64 dur_s=dur,kisa sevinc_s=sevinc,kisa selam=selam menu=selam,menu`. `kisa` oyun kareleri için derli toplu kuyruk, `menu` ana sayfadaki boş gözlü yelpaze (`tavus/menu.json` on iki gözün yerini verir). |
 | `tavus_sprite.py` | Tavus karelerini öbür karakterlerle aynı ölçekte 202×300 tuvale indirir (`img/k/tavus.webp`, `tavus_z.webp`). |
+| `ko3.py` | Şablon resimleri: her oyun için kil nesnelerle kurulmuş, saydam zeminli küçük bir sahne (`k_test`, `k_kutu`, `k_balon` …, on altı tane). Araç kutusundaki hazır nesneleri de (`nesne.py`, `nesne2.py`, `nesne3.py`) kullanır. |
+| `ko3_ciz.py` | Şablon resimlerini çizer: `python ko3_ciz.py k_balon,k_kutu onizleme` ya da `python ko3_ciz.py k_balon son 800`. |
 | `ko_kisi.py` | İbibik karakteri (eski maskot; sitede artık kullanılmıyor). |
 | `ko_tavsan.py` | Tavşanı kulakları kesilmeyecek biçimde daha yüksek karede çizer. |
 
@@ -19,3 +21,5 @@ kare.py, ciz.py) gerekir; araç kutusu bu depoda yoktur.
 2. Karakter kareleri ortak tuvalde hizalanıp 202×300 WebP olarak `img/k/` altına konur (`ad.webp` duruş, `ad_z.webp` sevinç).
 3. `cikti/dag.json` ve `cikti/kursu.json` içindeki noktalar `app.js` içindeki `DAG` ve `KURSU` tablolarına, `tools/kart_resmi.py`
    içindeki aynı tablolara yazılır; ardından `python3 tools/kart_resmi.py` yarışma kartlarının resimlerini yeniden derler.
+4. Şablon resimleri 800×500 çizilir; `python3 tools/sablon_resmi.py <cikti klasörü>` bunları 640 ve 320 piksel genişliğinde WebP olarak `img/o/` altına yazar.
+   Resmin üstteki yüzde 16'sı oyun kartında kartın dışına taşar; zemin tonları `app.js` içindeki `TON` tablosundadır.

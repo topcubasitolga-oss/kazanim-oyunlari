@@ -66,9 +66,11 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
 | `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
 | `img/t/` | Tavus'un büyük çizimleri: ana sayfadaki on iki tüylü yelpaze (`menu.webp`), başlangıç ve bitiş kartları (`selam.webp`, `sevinc.webp`), yüz (`yuz.webp`), site simgeleri |
+| `img/o/` | Şablon resimleri: on altı oyunun kil nesnelerle kurulmuş 3B resmi (`<oyun>.webp` 640×400, `<oyun>-320.webp` 320×200); oyun kartında, şablon rafında ve oyun içi listede kullanılır |
 | `tools/css_sadelestir.py` | `style.css` içindeki ölü bildirimleri görünümü değiştirmeden ayıklar |
 | `kaynak/3b/` | 3B sahnelerin Blender betikleri |
 | `tools/kart_resmi.py` | Yarışma kartlarının resimlerini sahne ve karakter dosyalarından derler |
+| `tools/sablon_resmi.py` | Şablon resimlerini 3B çizimlerden iki boyda (`img/o/`) hazırlar |
 | `tools/ses_ui.py` | Yalnızca arayüz cümlelerinin ses paketini günceller |
 | `tools/ses_topla.js` → `tools/ses_uret.py` → `tools/ses_paket.py` → `tools/ses_denetle.js` | Seslendirme hattı: metinleri topla, seslendir, paketle, denetle |
 | `tools/okunus.py` | Sayı, kesir, saat, birim, işlem ve kısaltmaların okunuşu |
@@ -100,7 +102,7 @@ Oyunlardaki bütün cümleler (arayüz, oyun tanıtımları, sorular, seçenekle
 
 ## Görseller
 
-Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Sitenin kahramanı Tavus da aynı yolla çizildi; ana sayfadaki yelpazede her tüyün gözünde bir ders durur. Yazı ailesi Lexend'dir (SIL OFL; lisans `kaynak/yazi/` altında), Türkçe harfler ve matematik işaretleriyle alt küme olarak `style.css` içine gömülüdür; site dışarıdan yazı tipi yüklemez.
+Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Sitenin kahramanı Tavus da aynı yolla çizildi; ana sayfadaki yelpazede her tüyün gözünde bir ders durur. On altı şablonun resmi (oyun kartları, şablon rafı) kil nesneler olarak aynı yolla modellendi (`kaynak/3b/ko3.py`). Yazı ailesi Lexend'dir (SIL OFL; lisans `kaynak/yazi/` altında), Türkçe harfler ve matematik işaretleriyle alt küme olarak `style.css` içine gömülüdür; site dışarıdan yazı tipi yüklemez.
 
 Emojiler oyun içinde 3B çizimlerle gösterilir: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 3D (MIT lisansı), bayraklar [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0). Aile ve arkadaş görselleri Fluent kişi çizimlerinden birleştirildi. Lisans metni: `img/e/LICENSE-fluentui-emoji.txt`.
 
@@ -111,6 +113,7 @@ Renk, yazı, köşe, gölge ve hareket değerleri `style.css` başındaki belirt
 - **Dünya:** 3B kil karakterler ve sahneler; güneş sarısı kapak, krem kâğıt, lacivert yazı, pastel ders kartları. Düğmeler basılınca çöker.
 - **Yazı:** tek aile (Lexend). Başlıklarda `text-wrap: balance` ve hafif sıkı harf aralığı; en küçük yazı 12 piksel; küçük etiketlerde büyük harf ve açık harf aralığı kullanılmaz.
 - **Yerleşim:** kart içinde kart yok; bölümler boşluk ve zemin tonuyla ayrılır. Sayfa 320-1920 piksel arasında yatayda kaymaz; düğme etiketleri kırılmaz; dokunma hedefleri en az 44 piksel.
+- **Şablon resimleri:** saydam zeminli 8:5 3B çizim; zemin tonu ders pastellerinden gelir (`app.js` içinde `TON`) ve yan yana gelen kartlarda yinelenmez. Oyun kartında resim kartın üstünü boydan boya kaplar ve nesnenin tepesi karttan taşar; rafta ve oyun içi listede zemine sığar. Resimlerde iskambil, zar ve para görüntüsü kullanılmaz.
 - **Hareket:** yalnızca `translate`, `scale`, `opacity`; giriş ve basış `--yum` eğrisiyle, yaylanma (`--yay`) yalnızca Tavus'ta ve tüylerde. `transition: all` yazılmaz. Hareket azaltma ayarı açıksa açılış canlandırması oynamaz.
 - **Durumlar:** her düğmede basış, klavye odağı (anında beliren halka) ve gerekiyorsa seçili durum bulunur; fareyle gezinmede tek işaret verilir (öğe hafifçe kalkar).
 - **Metin:** başlık üstüne küçük etiket konmaz; bilgiler orta noktayla (A · B) zincirlenmez; düğme yaptığı işi söyler; boş durum ne olduğunu ve ne yapılacağını yazar.

@@ -24,6 +24,7 @@
   --k2: 18px; --k3: 26px; --hap: 999px;
   --golge-1: 0 1px 2px rgba(20, 35, 94, .06), 0 6px 16px rgba(20, 35, 94, .08);
   --golge-2: 0 2px 6px rgba(20, 35, 94, .08), 0 18px 40px rgba(20, 35, 94, .14);
+  --golge-resim: drop-shadow(0 1px 2px rgba(20, 35, 94, .22));   /* saydam zeminli 3B resimler kâğıt renginden ayrılsın */
   /* hareket */
   --yum: cubic-bezier(.23, 1, .32, 1); --yay: cubic-bezier(.34, 1.56, .64, 1); --bas: 140ms; --sure: 220ms;
   /* oyun ekranlarının kullandığı adlar */
@@ -205,10 +206,17 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 .oyun-tanim { font-size: 15px; line-height: 1.4; color: var(--murekkep-2); }
 .yildizlar { color: var(--yildiz); font-size: 18px; line-height: 1; letter-spacing: 2px; }
 .oyunizgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 16px; }
-.oyunkart { display: grid; align-content: start; gap: 12px; padding: 12px 12px 16px; border-radius: 22px; background: var(--beyaz); text-align: left; box-shadow: var(--golge-1);
+/* margin-top %10: ızgara öğesinde yüzde boşluk sütun genişliğine göre hesaplanır; resmin karttan taşan tepesi tam o kadardır */
+.oyunkart { display: grid; align-content: start; gap: 12px; margin-top: 10%; padding: 0 12px 16px; border-radius: 22px; background: var(--beyaz); text-align: left; box-shadow: var(--golge-1);
   transition: translate var(--sure) var(--yum), scale var(--bas) var(--yum), box-shadow var(--sure) var(--yum); }
 .oyunkart .oyun-bilgi, .oyunkart .yildizlar { padding-inline: 4px; }
-.oyunkart .gthumb, .rafkaro .gthumb { width: 100%; margin: 0; border-radius: 14px; overflow: hidden; }
+/* şablon resmi: saydam zeminli 8:5 3B çizim, zemin tonunun (--c) üstünde */
+.gthumb { display: block; background: var(--c); }
+.gthumb img { display: block; width: 100%; height: auto; }
+/* oyun kartında zemin kartın üstünü boydan boya kaplar ve resmin alt yüzde 84'ü kadardır: nesnenin tepesi karttan taşar */
+.oyunkart .gthumb { position: relative; aspect-ratio: 40 / 21; margin-inline: -12px; border-radius: 22px 22px 0 0; }
+.oyunkart .gthumb img { position: absolute; left: 0; bottom: 0; filter: var(--golge-resim); }
+.rafkaro .gthumb { width: 100%; border-radius: 12px; overflow: hidden; }
 .yariskart:active, .oyunkart:active { scale: .98; }
 .uymayan { margin-top: 20px; font-size: 15px; color: var(--murekkep-2); }
 .uymayan summary { font-weight: 500; }
@@ -274,7 +282,8 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
   .dersizgara { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 42px 12px; }
   .rafizgara { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .oyunizgara { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .oyunkart { padding: 10px 10px 14px; border-radius: var(--k2); }
+  .oyunkart { padding: 0 10px 14px; border-radius: var(--k2); }
+  .oyunkart .gthumb { margin-inline: -10px; border-radius: var(--k2) var(--k2) 0 0; }
   .oyun-ad { font-size: 16px; } .oyun-tanim { font-size: 14px; }
   .yariskart { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 10px 10px 16px; }
   .yariskart .oyun-bilgi { padding-inline: 6px; }
@@ -308,11 +317,6 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 
 .chip small { font-family: var(--body); opacity: .8; }
 .chip:disabled { cursor: not-allowed; }
-
-/* oyun rafı */
-
-.gthumb { display: block; background: var(--c); background-size: 18px 18px; }
-.gthumb svg { display: block; width: 100%; height: auto; font-family: var(--display); }
 
 .back { align-self: flex-start; }
 
@@ -539,7 +543,6 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 
 .code { font-size: 14px; letter-spacing: 0; }
 
-.gthumb { background-image: none; }
 
 .back { box-shadow: none; }
 .go { border: 0; box-shadow: none; }
@@ -564,8 +567,7 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 .sw:hover:not(:disabled) { background: var(--bg); }
 .sw.on { color: #fff; }
 .sw:disabled { opacity: .35; cursor: not-allowed; }
-.sw .gthumb { width: 46px; flex: none; padding: 3px 5px; background: #F1F6FA; }
-.sw .gthumb svg { max-height: 30px; }
+.sw .gthumb { width: 56px; flex: none; border-radius: 8px; overflow: hidden; }
 .startcard, .end { padding: 26px 30px; border: 0; background: #fff; }
 .startcard h2 { font-size: 32px; } .startcard p { font-size: 17px; font-weight: 400; }
 .end h2 { font-size: 30px; } .end p { font-weight: 600; }
@@ -596,8 +598,6 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 
 .code { background: var(--bg); color: var(--navy); border-radius: 8px; font-family: var(--display); font-weight: 600; padding: 3px 12px; }
 
-.gthumb { border-bottom: 0; margin: 10px 10px 0; border-radius: 14px; padding: 14px 22px; }
-.gthumb svg { max-height: 96px; }
 
 .go { font-family: var(--display); }
 
@@ -610,7 +610,6 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 .switch h3 { font-family: var(--display); color: var(--navy); }
 .sw { border-radius: 12px; font-weight: 600; padding: 6px 8px; }
 .sw.on { background: var(--navy); }
-.sw .gthumb { margin: 0; border-radius: 8px; border: 0; }
 .startcard, .end { border-radius: 26px; box-shadow: 0 10px 30px rgba(12, 45, 112, .16); }
 .startcard h2, .end h2 { font-family: var(--display); font-weight: 700; color: var(--navy); }
 .lead { font-weight: 600; }

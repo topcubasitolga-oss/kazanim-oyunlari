@@ -257,7 +257,6 @@
   const FIT = { uygun: "Oyuna uygun", kismen: "Kısmen uygun", degil: "Oyuna uygun değil" };
 
   /* ---------- çizimler ---------- */
-  const INK = "#1C1B4B";
   /* 3B sahneler ve karakterler: Blender'da kodla modellenip çizildi (kaynak/3b). Oyun arka planları, dağ, kürsü img/s altında,
      karakterler img/k altındadır (ad.webp: duruş, ad_z.webp: sevinç). Arka planlar style.css içinden çağrılır. */
   const ui = s => s;   // sabit arayüz cümlesi: tools/ses_topla.js bu çağrıları da toplar, cümle sonradan sayUI ile okunur
@@ -279,39 +278,20 @@
   const yuklu = new Set();
   function onYukle(list) { list.forEach(u => { if (!yuklu.has(u)) { yuklu.add(u); const im = new Image(); im.decoding = "async"; im.src = u; } }); }
   const MASCOT = '<img alt="" src="' + kisiSrc("tavus") + '">';
-  const tile = (x, y, w, hh, f) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="8" fill="' + f + '" stroke="' + INK + '" stroke-width="4"/>';
-  const THUMB = {
-    test: tile(22, 10, 116, 30, "#fff") + '<text x="80" y="33" text-anchor="middle" font-size="22" font-weight="800" fill="' + INK + '">?</text>' + tile(14, 54, 38, 34, "#fff") + tile(61, 54, 38, 34, "#9BE14B") + '<path d="M71 71l7 7 12-14" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' + tile(108, 54, 38, 34, "#fff"),
-    kutu: ["#FF9A2E", "#FFC933", "#9BE14B", "#5CC8FF", "#F45DA5", "#FF9A2E"].map((c, i) => tile(18 + (i % 3) * 44, 10 + Math.floor(i / 3) * 44, 36, 36, c) + '<rect x="' + (24 + (i % 3) * 44) + '" y="' + (16 + Math.floor(i / 3) * 44) + '" width="24" height="24" rx="4" fill="#fff"/><text x="' + (36 + (i % 3) * 44) + '" y="' + (34 + Math.floor(i / 3) * 44) + '" text-anchor="middle" font-size="16" font-weight="800" fill="' + INK + '">' + (i + 1) + '</text>').join(""),
-    balon: [["#FF5E5B", 38, 40], ["#3B4BE8", 82, 30], ["#12B5A6", 124, 46]].map(([c, x, y]) => '<path d="M' + x + ' ' + (y + 24) + 'v30" stroke="' + INK + '" stroke-width="3"/><ellipse cx="' + x + '" cy="' + y + '" rx="20" ry="24" fill="' + c + '" stroke="' + INK + '" stroke-width="4"/><ellipse cx="' + (x - 7) + '" cy="' + (y - 9) + '" rx="4" ry="7" fill="rgba(255,255,255,.55)"/>').join(""),
-    esle: [0, 1, 2].map(i => tile(12, 10 + i * 30, 46, 22, "#fff") + tile(102, 10 + i * 30, 46, 22, "#FFE7A3")).join("") + '<path d="M58 21L102 81M58 51L102 21M58 81L102 51" stroke="' + INK + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>',
-    hafiza: [0, 1, 2, 3].map(i => tile(12 + i * 36, 14, 28, 34, i === 1 ? "#fff" : "#F45DA5") + tile(12 + i * 36, 54, 28, 34, i === 2 ? "#fff" : "#F45DA5")).join("") + '<circle cx="62" cy="31" r="8" fill="#FFC933" stroke="' + INK + '" stroke-width="3"/><circle cx="98" cy="71" r="8" fill="#FFC933" stroke="' + INK + '" stroke-width="3"/>',
-    grup: tile(60, 6, 40, 30, "#fff") + '<circle cx="80" cy="21" r="8" fill="#FF5E5B" stroke="' + INK + '" stroke-width="3"/><path d="M10 52h60l-8 40H18z" fill="#12B5A6" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/><path d="M90 52h60l-8 40H98z" fill="#FF9A2E" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/>'
-  };
-  THUMB.cark = '<circle cx="80" cy="52" r="42" fill="#fff" stroke="' + INK + '" stroke-width="4"/>' + ["#FF5E5B", "#FFC933", "#9BE14B", "#5CC8FF", "#F45DA5", "#FF9A2E"].map((c, i) => { const a0 = i * Math.PI / 3, a1 = (i + 1) * Math.PI / 3; return '<path d="M80 52L' + (80 + 40 * Math.cos(a0)).toFixed(1) + ' ' + (52 + 40 * Math.sin(a0)).toFixed(1) + 'A40 40 0 0 1 ' + (80 + 40 * Math.cos(a1)).toFixed(1) + ' ' + (52 + 40 * Math.sin(a1)).toFixed(1) + 'Z" fill="' + c + '" stroke="' + INK + '" stroke-width="2"/>'; }).join("") + '<circle cx="80" cy="52" r="8" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M72 2h16l-8 16z" fill="' + INK + '"/>';
-  THUMB.dy = tile(30, 8, 100, 30, "#fff") + '<circle cx="48" cy="70" r="24" fill="#9BE14B" stroke="' + INK + '" stroke-width="4"/><path d="M37 70l8 8 14-16" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="112" cy="70" r="24" fill="#FF5E5B" stroke="' + INK + '" stroke-width="4"/><path d="M102 60l20 20M122 60l-20 20" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>';
-  THUMB.zirve = '<path d="M16 92L80 16l64 76z" fill="#5CC8FF" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/><path d="M80 16L62 37l10 6 8-8 8 8 10-6z" fill="#fff" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/><path d="M80 16V3" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/><path d="M81 3l15 5-15 5z" fill="#FF5E5B" stroke="' + INK + '" stroke-width="2.5" stroke-linejoin="round"/>'
-    + [[44, 76], [84, 64], [58, 51]].map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="30" height="9" rx="4.5" fill="#FFC933" stroke="' + INK + '" stroke-width="3"/>').join("") + '<path d="M8 94h144" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/>';
-  THUMB.yarisma = [[26, 52, 36, 40, "#5CC8FF", 2], [62, 34, 36, 58, "#FFC933", 1], [98, 62, 36, 30, "#FF9A2E", 3]].map(([x, y, w, hh, c, n]) => tile(x, y, w, hh, c) + '<text x="' + (x + w / 2) + '" y="' + (y + 23) + '" text-anchor="middle" font-size="17" font-weight="800" fill="' + INK + '">' + n + '</text>').join("")
-    + '<path d="M80 5l4.6 9.3 10.2 1.5-7.4 7.2 1.8 10.2L80 28.4l-9.2 4.8 1.8-10.2-7.4-7.2 10.2-1.5z" fill="#FF5E5B" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>';
-  THUMB.bul = tile(50, 6, 60, 28, "#FFC933") + [0, 1, 2].map(i => tile(14 + i * 46, 50, 38, 38, i === 1 ? "#9BE14B" : "#fff")).join("") + '<circle cx="124" cy="24" r="12" fill="none" stroke="' + INK + '" stroke-width="4"/><path d="M133 33l10 10" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>';
-  THUMB.kart = '<g transform="rotate(-8 80 50)">' + tile(40, 18, 80, 60, "#F45DA5") + '</g><g transform="rotate(5 80 50)">' + tile(40, 18, 80, 60, "#fff") + '<path d="M56 40h48M56 54h32" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/></g>';
-  THUMB.kostebek = [0, 1, 2].map(i => '<ellipse cx="' + (32 + i * 48) + '" cy="78" rx="22" ry="10" fill="#6B4A2B" stroke="' + INK + '" stroke-width="4"/>').join("") + '<path d="M62 78V50a18 18 0 0 1 36 0v28z" fill="#B98556" stroke="' + INK + '" stroke-width="4"/><circle cx="73" cy="50" r="3.5" fill="' + INK + '"/><circle cx="87" cy="50" r="3.5" fill="' + INK + '"/><ellipse cx="80" cy="60" rx="6" ry="4" fill="#FF8FA3" stroke="' + INK + '" stroke-width="3"/><ellipse cx="80" cy="78" rx="22" ry="6" fill="#6B4A2B"/>';
-  THUMB.sirala = [0, 1, 2, 3].map(i => tile(12 + i * 36, 62 - i * 14, 28, 26 + i * 14, ["#5CC8FF", "#9BE14B", "#FFC933", "#FF9A2E"][i]) + '<text x="' + (26 + i * 36) + '" y="82" text-anchor="middle" font-size="16" font-weight="800" fill="' + INK + '">' + (i + 1) + '</text>').join("");
-  THUMB.labirent = tile(10, 8, 140, 84, "#F3E7B8") + '<path d="M40 8v30h30M70 62v30M100 38h20v24M10 62h30M100 8v10" fill="none" stroke="#3E9B4F" stroke-width="10" stroke-linecap="round"/><circle cx="26" cy="26" r="9" fill="#FFC933" stroke="' + INK + '" stroke-width="3"/><path d="M118 74h18v10h-18z" fill="#9BE14B" stroke="' + INK + '" stroke-width="3"/>';
-  THUMB.meyve = [["#FF5E5B", 40, 34], ["#FF9A2E", 86, 62], ["#9BE14B", 128, 30]].map(([c, x, y]) => '<path d="M' + (x - 34) + ' ' + y + 'h12M' + (x - 38) + ' ' + (y + 8) + 'h10" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/><circle cx="' + x + '" cy="' + y + '" r="18" fill="' + c + '" stroke="' + INK + '" stroke-width="4"/><path d="M' + x + ' ' + (y - 18) + 'q6-10 12-6" fill="none" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>').join("");
   // Maskot: oyuncunun karakteri verilirse onun karesi; verilmezse kuyruğunu açmış Tavus (başlangıçta selam, bitişte sevinç).
   function mascot(cls, pose) {
     const d = h("div.mascot" + (cls ? "." + cls : "") + (pose ? "" : ".acik"), { "aria-hidden": "true" });
     d.innerHTML = '<img alt="" src="' + (pose ? kisiSrc(pose, cls === "jump") : "img/t/" + (cls === "jump" ? "sevinc" : "selam") + ".webp") + '">';
     return d;
   }
-  // Şablon çizimleri ana sayfadaki resimli kitap görselinin yumuşak renkleriyle çizilir.
-  const MUTE = { "#1C1B4B": "#24304A", "#FF5E5B": "#E8806A", "#FFC933": "#F1C463", "#9BE14B": "#A9C477", "#5CC8FF": "#86C2D0", "#F45DA5": "#E596AE",
-    "#FF9A2E": "#E99A5C", "#3B4BE8": "#6478B8", "#12B5A6": "#6DAE9B", "#FFE7A3": "#F5E1AF", "#3E9B4F": "#6F9C5E", "#FF8FA3": "#EBA0A8" };
-  const muted = s => s.replace(/#[0-9A-Fa-f]{6}/g, c => MUTE[c.toUpperCase()] || c);
-  const TON = ["#DCEBFA", "#E9E1F7", "#DDF1E4", "#FBE3EC", "#F8ECC9", "#FDE2D2"];   // şablon çizimlerinin zemin tonları, sırayla
-  function thumb(id) { const d = h("span.gthumb", { "aria-hidden": "true", style: "background:" + TON[Math.max(0, GAMES.findIndex(g => g.id === id)) % TON.length] }); d.innerHTML = '<svg viewBox="0 0 160 100">' + muted(THUMB[id]) + "</svg>"; return d; }
+  // Şablon resimleri: kodla modellenmiş 3B nesneler (kaynak/3b/ko3.py), saydam zeminli 8:5 WebP. Zemin tonu burada, sayfada verilir.
+  const TON = { zirve: "#FFD0B8", yarisma: "#C2E2F8", test: "#CDD4FF", kutu: "#FBC6D8", balon: "#BDEBDD", esle: "#FCE492", hafiza: "#BCE0F6", grup: "#D3EEB2",
+    cark: "#DCCEFA", dy: "#FFD5AB", bul: "#C2ECC9", kart: "#FCE492", kostebek: "#C2E2F8", sirala: "#D3EEB2", labirent: "#F9C1BF", meyve: "#CDD4FF" };
+  // yer: resmin sayfadaki genişliği (sizes); tarayıcı 320 ya da 640 piksellik dosyayı buna göre seçer.
+  function thumb(id, yer) {
+    return h("span.gthumb", { "aria-hidden": "true", style: "--c:" + TON[id] },
+      h("img", { src: "img/o/" + id + "-320.webp", srcset: "img/o/" + id + "-320.webp 320w, img/o/" + id + ".webp 640w", sizes: yer, alt: "", width: "640", height: "400", loading: "lazy", decoding: "async", draggable: "false" }));
+  }
   function confetti() {
     try {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -449,7 +429,7 @@
       h("span.yariskart-resim", { "aria-hidden": "true" }, h("img", { src: "img/s/kart_" + g.id + ".webp", alt: "", decoding: "async", width: "720", height: "450" })),
       h("span.oyun-bilgi", h("span.oyun-ad", g.name), h("span.oyun-tanim", g.desc), stars(g))))) : null;
     const box = h("div.oyunizgara", oyun.map(g => h("button.game.oyunkart." + g.id, { type: "button", onclick: () => launch(g, o) },
-      thumb(g.id),
+      thumb(g.id, "(max-width: 540px) 40vw, 300px"),
       h("span.oyun-bilgi", h("span.oyun-ad", g.name), h("span.oyun-tanim", g.desc)),
       stars(g))));
     // Aynı nedenle gizlenen şablonlar tek satırda: "Eşleştir, Hafıza Kartları: Bu çıktıda eşleştirilecek kavram çifti yok."
@@ -583,7 +563,7 @@
     } else gamesBox = h("section.raf", { id: "sablonlar", "aria-labelledby": "raf-h" },
       h("div.bolbas", h("div", h("h2", { id: "raf-h" }, "Oyun şablonları"),
         h("p", "Öğrenme çıktısını seçince, o çıktıya uyan şablonlar oynanmaya hazır olur."))),
-      h("ul.rafizgara", GAMES.map(g => h("li.rafkaro", thumb(g.id), h("span", g.name)))));
+      h("ul.rafizgara", GAMES.map(g => h("li.rafkaro", thumb(g.id, "160px"), h("span", g.name)))));
 
     app.replaceChildren(
       kapak,
@@ -630,7 +610,7 @@
   function switcher(g, o) {
     return h("aside.switch", h("h3", "Şablonu değiştir"),
       h("div.swlist", fits(o).map(x =>
-        h("button.sw" + (x.id === g.id ? ".on" : ""), { type: "button", "aria-current": x.id === g.id ? "true" : null, onclick: () => launch(x, o) }, thumb(x.id), h("span", x.name)))));
+        h("button.sw" + (x.id === g.id ? ".on" : ""), { type: "button", "aria-current": x.id === g.id ? "true" : null, onclick: () => launch(x, o) }, thumb(x.id, "64px"), h("span", x.name)))));
   }
   function shell(g, o, dots, body) {
     app.replaceChildren(h("div.play", playbar(g, o, dots),
