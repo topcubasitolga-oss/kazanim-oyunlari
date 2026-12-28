@@ -208,7 +208,7 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 .oyunkart { display: grid; align-content: start; gap: 12px; padding: 12px 12px 16px; border-radius: 22px; background: var(--beyaz); text-align: left; box-shadow: var(--golge-1);
   transition: translate var(--sure) var(--yum), scale var(--bas) var(--yum), box-shadow var(--sure) var(--yum); }
 .oyunkart .oyun-bilgi, .oyunkart .yildizlar { padding-inline: 4px; }
-.oyunkart .gthumb, .rafkaro .gthumb { width: 100%; border-radius: 14px; overflow: hidden; }
+.oyunkart .gthumb, .rafkaro .gthumb { width: 100%; margin: 0; border-radius: 14px; overflow: hidden; }
 .yariskart:active, .oyunkart:active { scale: .98; }
 .uymayan { margin-top: 20px; font-size: 15px; color: var(--murekkep-2); }
 .uymayan summary { font-weight: 500; }
