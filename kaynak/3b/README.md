@@ -8,7 +8,9 @@ kare.py, ciz.py) gerekir; araç kutusu bu depoda yoktur.
 |---|---|
 | `ko.py` | Sahneler: `sinif`, `gok`, `bahce`, `masa`, `salon` (arka planlar), `dag` ve `kursu` (saydam zeminli). `NOKTA` basamak ve kürsü yerlerini tutar. |
 | `ko_ciz.py` | Çizer: `python ko_ciz.py sinif,gok onizleme` ya da `python ko_ciz.py dag son 900`. `cikti/<ad>.json` noktaların resimdeki yerini verir. |
-| `ko_kisi.py` | İbibik karakteri (duruş, konuşma, sevinç kareleri). |
+| `ko_tavus.py` | Tavus, sitenin kahramanı: `python ko_tavus.py 64 dur_s=dur,kisa sevinc_s=sevinc,kisa selam=selam menu=selam,menu`. `kisa` oyun kareleri için derli toplu kuyruk, `menu` ana sayfadaki boş gözlü yelpaze (`tavus/menu.json` on iki gözün yerini verir). |
+| `tavus_sprite.py` | Tavus karelerini öbür karakterlerle aynı ölçekte 202×300 tuvale indirir (`img/k/tavus.webp`, `tavus_z.webp`). |
+| `ko_kisi.py` | İbibik karakteri (eski maskot; sitede artık kullanılmıyor). |
 | `ko_tavsan.py` | Tavşanı kulakları kesilmeyecek biçimde daha yüksek karede çizer. |
 
 Çizimden sonra:

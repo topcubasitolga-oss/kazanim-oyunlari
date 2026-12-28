@@ -56,7 +56,7 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `kayit.js` | İçerik kaydı (BANK) ve kısa yazım ayrıştırıcısı |
 | `icerik/*.js` | Ders havuzları: `tr`, `mat`, `hb`, `fen`, `sosyal`, `ihvd`, `trafik`, `dkab`, `ing`, `sanat`; `eski.js` 1. sınıf pilot havuzlarını bağlar |
 | `data*.js` | 1. sınıf pilot havuzları (Hayat Bilgisi Ben ve Okulum, Matematik 1. ve 4. tema) |
-| `app.js`, `style.css`, `assets.js` | Uygulama, görünüm, görseller |
+| `app.js`, `style.css` | Uygulama ve görünüm (renk, yazı, hareket belirteçleri `style.css` başında) |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
 | `uygunluk.js` | Şablon uygunluğu: hangi çıktıda hangi şablonun açılacağı ve oyunlara giren öğeler |
 | `tools/check.js` | Bütün havuzları üretip denetler: `node tools/check.js` |
@@ -65,6 +65,8 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `ses.js`, `ses/` | Hazır seslendirme: `ses/p/<paket>.mp3` sesler, `ses/i/<tema>.json` dizinler |
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
 | `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
+| `img/t/` | Tavus'un büyük çizimleri: ana sayfadaki on iki tüylü yelpaze (`menu.webp`), başlangıç ve bitiş kartları (`selam.webp`, `sevinc.webp`), yüz (`yuz.webp`), site simgeleri |
+| `tools/css_sadelestir.py` | `style.css` içindeki ölü bildirimleri görünümü değiştirmeden ayıklar |
 | `kaynak/3b/` | 3B sahnelerin Blender betikleri |
 | `tools/kart_resmi.py` | Yarışma kartlarının resimlerini sahne ve karakter dosyalarından derler |
 | `tools/ses_ui.py` | Yalnızca arayüz cümlelerinin ses paketini günceller |
@@ -98,9 +100,25 @@ Oyunlardaki bütün cümleler (arayüz, oyun tanıtımları, sorular, seçenekle
 
 ## Görseller
 
-Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Ana sayfadaki katmanlı çizim Gemini ile üretildi.
+Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Sitenin kahramanı Tavus da aynı yolla çizildi; ana sayfadaki yelpazede her tüyün gözünde bir ders durur. Yazı ailesi Lexend'dir (SIL OFL; lisans `kaynak/yazi/` altında), Türkçe harfler ve matematik işaretleriyle alt küme olarak `style.css` içine gömülüdür; site dışarıdan yazı tipi yüklemez.
 
 Emojiler oyun içinde 3B çizimlerle gösterilir: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 3D (MIT lisansı), bayraklar [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0). Aile ve arkadaş görselleri Fluent kişi çizimlerinden birleştirildi. Lisans metni: `img/e/LICENSE-fluentui-emoji.txt`.
+
+## Görünüm kuralları
+
+Renk, yazı, köşe, gölge ve hareket değerleri `style.css` başındaki belirteçlerden gelir; kurallar yazılırken renk ya da yazı ailesi elle yazılmaz.
+
+- **Dünya:** 3B kil karakterler ve sahneler; güneş sarısı kapak, krem kâğıt, lacivert yazı, pastel ders kartları. Düğmeler basılınca çöker.
+- **Yazı:** tek aile (Lexend). Başlıklarda `text-wrap: balance` ve hafif sıkı harf aralığı; en küçük yazı 12 piksel; küçük etiketlerde büyük harf ve açık harf aralığı kullanılmaz.
+- **Yerleşim:** kart içinde kart yok; bölümler boşluk ve zemin tonuyla ayrılır. Sayfa 320-1920 piksel arasında yatayda kaymaz; düğme etiketleri kırılmaz; dokunma hedefleri en az 44 piksel.
+- **Hareket:** yalnızca `translate`, `scale`, `opacity`; giriş ve basış `--yum` eğrisiyle, yaylanma (`--yay`) yalnızca Tavus'ta ve tüylerde. `transition: all` yazılmaz. Hareket azaltma ayarı açıksa açılış canlandırması oynamaz.
+- **Durumlar:** her düğmede basış, klavye odağı (anında beliren halka) ve gerekiyorsa seçili durum bulunur; fareyle gezinmede tek işaret verilir (öğe hafifçe kalkar).
+- **Metin:** başlık üstüne küçük etiket konmaz; bilgiler orta noktayla (A · B) zincirlenmez; düğme yaptığı işi söyler; boş durum ne olduğunu ve ne yapılacağını yazar.
+- **Erişim:** yazı ve zemin arasında en az 4,5:1 (iri yazı ve simgede 3:1) karşıtlık; süs görsellerinde boş `alt`.
+
+Denetim: `python3 tools/gorunum_denetimi.py` altı pencere genişliğinde taşma, kırık resim, küçük yazı, karşıtlık, dokunma hedefi ve kırılan düğme etiketi arar. `python3 tools/css_sadelestir.py --yaz` ölü bildirimleri ayıklar.
+
+Kurallar derlenirken şu açık kaynak tasarım rehberleri okundu: Impeccable (pbakaus), Hallmark (Nutlope), UI UX Pro Max (nextlevelbuilder), Emil Kowalski'nin tasarım mühendisliği notları ve Taste Skill (Leonxlnx). Rehberlerden kod ya da metin alınmadı; ilkeleri bu siteye göre uygulandı.
 
 ## Kısa yazım (icerik/*.js)
 

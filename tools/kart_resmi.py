@@ -30,7 +30,7 @@ def zirve():
     dw = 440; dh = round(dw * dag.height / dag.width); dag = dag.resize((dw, dh), Image.LANCZOS)
     ox, oy = (W - dw) // 2 + 6, 6
     z.alpha_composite(dag, (ox, oy))
-    for ad, i, hh in (('ibibik_z', 9, 74), ('tilki', 6, 76), ('panda', 4, 78)):
+    for ad, i, hh in (('tavus_z', 9, 74), ('tilki', 6, 76), ('panda', 4, 78)):
         koy(z, kisi(ad, hh), ox + DAG[i][0] / 100 * dw, oy + DAG[i][1] / 100 * dh + 4)
     z.convert('RGB').save(R / 's' / 'kart_zirve.webp', 'WEBP', quality=84, method=6)
 
@@ -43,7 +43,7 @@ def yarisma():
     kw = 520; kh = round(kw * k.height / k.width); k = k.resize((kw, kh), Image.LANCZOS)
     ox, oy = (W - kw) // 2 + 24, H - kh - 26
     z.alpha_composite(k, (ox, oy))
-    for ad, i, hh in (('panda', 1, 150), ('tilki', 2, 150), ('aslan_z', 0, 158)):
+    for ad, i, hh in (('aslan', 1, 150), ('tilki', 2, 150), ('tavus_z', 0, 158)):
         koy(z, kisi(ad, hh), ox + KURSU[i][0] / 100 * kw, oy + KURSU[i][1] / 100 * kh + 6)
     z.convert('RGB').save(R / 's' / 'kart_yarisma.webp', 'WEBP', quality=84, method=6)
 

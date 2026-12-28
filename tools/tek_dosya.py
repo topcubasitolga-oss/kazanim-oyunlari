@@ -2,7 +2,7 @@
 # index.html: bütün betikler ve stil içine gömülü tek sayfa.
 # emo-1.js ... emo-4.js: 3B çizimler (data: adresleri; bir dosyada birkaç yüzden fazla olmasın diye bölünür).
 # Sesler (ses/i, ses/p) artifact'a dosya olarak ayrıca yüklenir; sayfa onları göreli yoldan okur.
-# 3B sahneler ve karakterler (img/s, img/k) çıktı klasörüne kopyalanır; onlar da ayrı dosya olarak yüklenir.
+# 3B sahneler, karakterler ve Tavus çizimleri (img/s, img/k, img/t) çıktı klasörüne kopyalanır; onlar da ayrı dosya olarak yüklenir.
 import base64, json, re, shutil, sys, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/home/claude/artifact')
@@ -28,13 +28,13 @@ for s in scripts:
     parts.append('<script>\n' + t + '\n</script>')
 head = idx.split('<link rel="stylesheet"')[0]
 if 'claude:search' not in head:
-    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun şablonlardan biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Jokerli Zirve Yarışması ve tek ekranda takımlarla oynanan süreli Bilgi Yarışması vardır. Sesli okuma, 3B sahneler ve 3B karakterler içerir.">', 1)
+    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun şablonlardan biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Jokerli Zirve Yarışması ve tek ekranda takımlarla oynanan süreli Bilgi Yarışması vardır. Sesli okuma, 3B sahneler ve 3B karakterler içerir. Ana sayfada güneş sarısı kapakta kuyruğunu açmış mavi tavus kuşu Tavus durur; on iki tüyünün her birinde bir ders vardır. Zemin krem, yazılar lacivert, kartlar pastel renklidir.">', 1)
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
 (out / 'index.html').write_text(html)
 resim = []
-for d in ('s', 'k'):
+for d in ('s', 'k', 't'):
     (out / 'img' / d).mkdir(parents=True, exist_ok=True)
-    for f in sorted((root / 'img' / d).glob('*.webp')):
+    for f in sorted(p for p in (root / 'img' / d).iterdir() if p.suffix in ('.webp', '.png', '.jpg')):
         shutil.copyfile(f, out / 'img' / d / f.name); resim.append(f)
-print('3B sahne ve karakter:', len(resim), 'dosya', sum(f.stat().st_size for f in resim) // 1024, 'KB')
+print('3B sahne, karakter ve Tavus:', len(resim), 'dosya', sum(f.stat().st_size for f in resim) // 1024, 'KB')
 print(out / 'index.html', len(html.encode()) // 1024, 'KB', len(scripts), 'betik;', len(emo_files), 'çizim demeti', sum((out / f).stat().st_size for f in emo_files) // 1024, 'KB')
