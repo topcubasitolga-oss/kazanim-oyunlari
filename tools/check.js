@@ -1,6 +1,6 @@
 // Tüm havuzları üretip denetler: node tools/check.js [önek]
 const load = require('./load.js');
-const files = ['mufredat.js', 'kayit.js', 'uygunluk.js', 'data.js', 'data-mat.js', 'data-extra.js', 'icerik/eski.js', 'icerik/mat.js', 'icerik/hb.js', 'icerik/fen.js', 'icerik/sosyal.js', 'icerik/ihvd.js', 'icerik/trafik.js', 'icerik/dkab.js', 'icerik/ing.js', 'icerik/tr.js', 'icerik/sanat.js'];
+const files = ['mufredat.js', 'kayit.js', 'uygunluk.js', 'data.js', 'data-mat.js', 'data-extra.js', 'icerik/eski.js', 'icerik/mat.js', 'icerik/hb.js', 'icerik/fen.js', 'icerik/sosyal.js', 'icerik/ihvd.js', 'icerik/trafik.js', 'icerik/dkab.js', 'icerik/ing.js', 'icerik/tr.js', 'icerik/sanat.js', 'icerik/deneme.js'];
 const X = load(files, ['MUF', 'BANK', 'UYGUN']);
 const pref = process.argv[2] || '';
 const tx = x => Array.isArray(x) ? String(x[0]) : String(x);
@@ -43,3 +43,21 @@ console.log('toplam', tot, 'hazır', ready, '(kısmen', kis + ')', 'uygun değil
 console.log(Object.entries(byc).map(([k, v]) => k + ':' + v[1] + '/' + v[0] + (v[2] ? ' d' + v[2] : '')).join('  '));
 console.log('yarışmalar: Zirve', yaris.zirve, '(temadan tamamlanan', yaris.ek.zirve + ')', 'Bilgi Yarışması', yaris.yarisma, '(temadan tamamlanan', yaris.ek.yarisma + ')');
 console.log([...new Set(prob)].slice(0, 40).join('\n') || 'sorun yok');
+// Deneme içeriği (icerik/deneme.js): düzey etiketi, bağlam ve seçimlerdeki oyun sayısı. Olağan modda havuza katılmadığı da denetlenir.
+const dprob = [];
+X.BANK.denemeler().forEach(key => {
+  const once = X.BANK.get(key, 0);
+  if (!once) { dprob.push(key + ' öğretim programında ya da havuzda yok'); return; }
+  if (once.quiz.some(q => q.lv || q.ctx)) dprob.push(key + ' deneme soruları olağan moda sızıyor');
+  X.BANK.DENEME = true;
+  const o = X.BANK.get(key, 0), g = +key.split('.')[1] || 1;
+  X.BANK.DENEME = false;
+  o.quiz.forEach(q => { if (!q.lv) dprob.push(key + ' etiketsiz soru: ' + q.q.slice(0, 50)); if (q.o.length < 3) dprob.push(key + ' 3 seçenekten az: ' + q.q.slice(0, 50)); if (q.ctx && q.lv < 2) dprob.push(key + ' bağlam sorusu hatırlama düzeyinde: ' + q.q.slice(0, 50)); });
+  const ctx = {}; o.quiz.forEach(q => { if (q.ctx) (ctx[q.ctx] = ctx[q.ctx] || []).push(q); });
+  Object.entries(ctx).forEach(([n, qs]) => { if (qs.length < 2) dprob.push(key + ' ' + n + '. bağlamda tek soru'); if (new Set(qs.map(q => q.e)).size !== 1) dprob.push(key + ' ' + n + '. bağlamın metni sorular arasında farklı');
+    if (qs.some((q, i) => i && q.lv < qs[i - 1].lv)) dprob.push(key + ' ' + n + '. bağlamda sorular düzeye göre sıralı değil'); });
+  const acik = ['', '1', '2', '3', 'b'].map(sec => { const p = sec ? { quiz: o.quiz.filter(q => X.BANK.uyar(q, sec)), pairs: [], groups: [], orders: [] } : o;
+    const j = X.UYGUN.judge([p], { course: '', grade: g, text: '', kardes: [], secim: !!sec }); return (sec || 'tümü') + ' ' + p.quiz.length + ' soru/' + Object.keys(j).filter(id => j[id].ok).length + ' oyun'; });
+  console.log('deneme ' + key + ': ' + acik.join(', ') + '; bağlam ' + Object.keys(ctx).length);
+});
+if (dprob.length) console.log([...new Set(dprob)].join('\n'));

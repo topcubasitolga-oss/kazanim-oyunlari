@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Bütün oyunları gerçek dokunuşlarla baştan sona oynatan test.
 Kullanım: python3 tools/oyun_testi.py --url http://127.0.0.1:8765/index.html --boyut 768x1024 [--her 1] [--oyun cark,test] [--cikti sonuc.json]
+Deneme modu ve düzey seçimi: --sorgu deneme --sec b --anahtar HB.2.2.1  (sec: 1, 2, 3 ya da b; adresin beşinci parçası)
 Her ders-sınıf için öğrenme çıktıları seçer, her açık oyunu başlatır ve tools/oyun_botu.js ile sonuna kadar oynar.
 Dokunmadan önce öğenin ortasında başka bir öğe var mı (üstü kapalı mı), ekranda mı diye bakar; sayfa hatalarını,
 yatay taşmayı, kesilen yazıları, bitmeyen oyunları raporlar. Zaman 4 kat hızlı akar, ses taklit edilir."""
@@ -35,9 +36,9 @@ async def mark_and_tap(pg, sel, kusur, yer):
     return ok
 
 
-async def oyna(pg, url, key, yol, gid, kusur, sonuc, n):
+async def oyna(pg, url, key, yol, gid, kusur, sonuc, n, sorgu=""):
     yer = f"{key} {gid}"
-    await pg.goto(f"{url}?r={n}#/{yol}")
+    await pg.goto(f"{url}?{sorgu + '&' if sorgu else ''}r={n}#/{yol}")
     await pg.wait_for_selector("#games .game", timeout=15000)
     if not await pg.query_selector(f"#games .game.{gid}:not(:disabled)"):
         return None
@@ -91,6 +92,8 @@ async def main():
     ap.add_argument("--cikti", default="")
     ap.add_argument("--parca", default="0/1", help="i/n: çıktıların yalnızca bu parçası (paralel koşmak için)")
     ap.add_argument("--anahtar", default="", help="yalnızca bu çıktılar (virgülle; ör. DKAB.4.1.1,T.D.2.3@5)")
+    ap.add_argument("--sorgu", default="", help="adrese eklenecek sorgu (ör. deneme)")
+    ap.add_argument("--sec", default="", help="düzey ya da bağlam seçimi: 1, 2, 3, b")
     a = ap.parse_args()
     W, H = map(int, a.boyut.split("x"))
     async with async_playwright() as p:
@@ -118,12 +121,12 @@ async def main():
         print(f"{len(secim)} çıktı × {len(oyunlar)} oyun, ekran {W}x{H}", flush=True)
         kusur = Kusur(); sonuc = []; n = 0
         for ders, g, area, key in secim:
-            yol = f"{g}/{ders}/{area}/{key.replace('@', '%40')}"
+            yol = f"{g}/{ders}/{area}/{key.replace('@', '%40')}" + (f"/{a.sec}" if a.sec else "")
             once = len(hatalar)
             for gid in oyunlar:
                 n += 1
                 try:
-                    await oyna(pg, a.url, key, yol, gid, kusur, sonuc, n)
+                    await oyna(pg, a.url, key, yol, gid, kusur, sonuc, n, a.sorgu)
                 except Exception as e:
                     kusur[("test hatası", type(e).__name__, "")].append(f"{key} {gid}: {str(e)[:120]}")
             yeni = hatalar[once:]

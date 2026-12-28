@@ -55,6 +55,7 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `mufredat.js` | Öğretim programı: dersler, temalar, öğrenme çıktıları, süreç bileşenleri (`tools/build_muf.py` ile `kaynak/` klasöründen üretilir) |
 | `kayit.js` | İçerik kaydı (BANK) ve kısa yazım ayrıştırıcısı |
 | `icerik/*.js` | Ders havuzları: `tr`, `mat`, `hb`, `fen`, `sosyal`, `ihvd`, `trafik`, `dkab`, `ing`, `sanat`; `eski.js` 1. sınıf pilot havuzlarını bağlar |
+| `icerik/deneme.js` | Deneme içeriği: düzey etiketli ve bağlam temelli sorular (şimdilik HB.2.2.1); yalnızca deneme modunda havuza katılır |
 | `data*.js` | 1. sınıf pilot havuzları (Hayat Bilgisi Ben ve Okulum, Matematik 1. ve 4. tema) |
 | `app.js`, `style.css` | Uygulama ve görünüm (renk, yazı, hareket belirteçleri `style.css` başında) |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
@@ -72,6 +73,7 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `tools/kart_resmi.py` | Yarışma kartlarının resimlerini sahne ve karakter dosyalarından derler |
 | `tools/sablon_resmi.py` | Şablon resimlerini 3B çizimlerden iki boyda (`img/o/`) hazırlar |
 | `tools/ses_ui.py` | Yalnızca arayüz cümlelerinin ses paketini günceller |
+| `tools/ses_deneme.py` | Deneme paketini (`ses/p/deneme.mp3`, `ses/i/deneme.json`) Supertonic 3 sesiyle üretir |
 | `tools/ses_topla.js` → `tools/ses_uret.py` → `tools/ses_paket.py` → `tools/ses_denetle.js` | Seslendirme hattı: metinleri topla, seslendir, paketle, denetle |
 | `tools/okunus.py` | Sayı, kesir, saat, birim, işlem ve kısaltmaların okunuşu |
 | `tools/gorsel_yap.py` | 3B çizim setini üretir |
@@ -134,3 +136,25 @@ s Yönerge | birinci | ikinci | üçüncü
 ```
 
 Her metne `~görsel` eklenebilir (`Elma~🍎`), alt satır için `¶` kullanılır.
+
+### Düzey etiketi ve bağlam
+
+```
+q4 Soru | görsel | Doğru | Yanlış | Yanlış
+b Başlık¶Bağlam metni ya da çizelge satırları
+q2 Soru | | Doğru | Yanlış | Yanlış
+```
+
+- `q` harfine bitişik rakam sorunun bilişsel basamağıdır: 1 hatırlama, 2 anlama, 3 uygulama, 4 çözümleme, 5 değerlendirme, 6 yaratma. Ekranda üç küme gösterilir: hatırlama (1), anlama ve uygulama (2-3), üst düzey düşünme (4-6). Yaratma çoktan seçmeliyle ölçülmez; açık uçlu ve sözlü sorulara bırakılır.
+- `b` satırı bir bağlam açar; ardından gelen `q` satırları o bağlamın sorularıdır (soruda görsel alanı boş bırakılır, bağlam metni oraya yerleşir). Bağlam, `q` olmayan ilk satırda kapanır. Bir bağlamın soruları basamak basamak ilerler: bilgiyi bul (2), ilişkiyi kur (4), karar ver (5).
+- Soruları etiketli çıktılarda oyunların üstünde "Soru türü" seçici açılır: Tümü, Hatırlama, Anlama ve uygulama, Üst düzey düşünme, Bağlam temelli. Seçim adresin beşinci parçasıdır (`#/2/hayat/2/HB.2.2.1/b`). Seçim yapılınca yalnızca soru oyunları açılır; bağlam soruları hareketli oyunlara ve süreli yarışmaya girmez; yarışma, seçimdeki sorular 10'a ulaşıyorsa oynanır. Bil Bakalım'da bir bağlamın soruları art arda gelir.
+
+## Deneme modu
+
+Adrese `?deneme` eklenince açılır: `.../kazanim-oyunlari/?deneme#/2/hayat/2/HB.2.2.1`. Öbür ziyaretçiler bu sürümü görmez.
+
+- `icerik/deneme.js` içindeki çıktıların soruları deneme deposundakilerle değişir (`BANK.deneme`); eşleştirme, gruplama ve sıralama aynı kalır.
+- Deneme çıktısında bütün sesler önce `ses/i/deneme.json` dizininde aranır: sorular, seçenekler, bağlam metinleri, kartlar ve arayüz cümleleri yeni sesle okunur (Supertonic 3, M3 sesi, hız 0.9; 44,1 kHz, 64 kb/sn).
+- Sorunun düzey etiketi deneme modunda sorunun üstünde yazar.
+- Paketi yeniden üretmek: `node tools/ses_topla.js /tmp/ses_deneme.json --deneme`, ardından `CSESI_MODEL=<model klasörü> python3 tools/ses_deneme.py /tmp/ses_deneme.json`.
+- Test: `python3 tools/oyun_testi.py --sorgu deneme --sec b --anahtar HB.2.2.1`.

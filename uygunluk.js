@@ -11,6 +11,8 @@
    - Hafıza Kartları kısa yazılı ya da resimli kartlarla oynanır; uzun tanımlar konum hatırlamayı okuma işine çevirir.
    - Köstebek Vur üç saniyede tanınabilecek kısa öğeler ister; işlem gerektiren öğeler bu oyuna girmez.
    - Dinî kavram ve ifadeler vurma, patlatma, yakalama oyunlarında; millî değerler vurma oyununda kullanılmaz.
+   - Bağlam temelli sorular (q.ctx) okuma metinli soru sayılır: hareketli oyunlara ve süreli yarışmaya girmez.
+   - Düzey ya da bağlam seçildiğinde (meta.secim) yalnızca soru oyunları açılır; yarışma, seçimdeki sorular 10'a ulaşıyorsa oynanır.
    Karar çıktının bütün tohumlarındaki havuzlara göre verilir; böylece şablon listesi her açılışta aynı kalır.
    Oyunlar da yalnızca kurala uyan soruları ve öğeleri kullanır (UYGUN.items). */
 const UYGUN = (function () {
@@ -18,7 +20,7 @@ const UYGUN = (function () {
   const pic = x => Array.isArray(x) && !!x[1];
   const len = s => Array.from(s).length;
   const isText = e => !!e && e.length > 24 && /[a-zçğıöşü]{3,}/i.test(e);
-  const passage = q => isText(q.e) && q.e.length > 100;
+  const passage = q => !!q.ctx || (isText(q.e) && q.e.length > 100);
   const NEG = /(değil|yanlış|olamaz|olmaz|yapılmaz|yapmamalı|yapmayız|etmeyiz|etmemeli|bulunmaz|yoktur|hariç|\bnot\b|n't\b)/i;
   // İşlem: toplama, çıkarma, çarpma, bölme ya da tireli sayı dizisi (kesir çizgisi işlem sayılmaz).
   const OPS = /\d\s*[+\-−×÷*x]\s*\d|\d\s+:\s+\d/;
@@ -60,6 +62,9 @@ const UYGUN = (function () {
     sirala: { need: "orders", min: 1 }
   };
   const NONE = { quiz: "Bu çıktıda soru yok.", pairs: "Bu çıktıda eşleştirilecek kavram çifti yok.", groups: "Bu çıktıda gruplanacak kavram yok.", orders: "Bu çıktıda doğal bir sıralama yok." };
+  // Düzey ya da bağlam seçiliyken: etiket yalnızca sorularda bulunur.
+  const KART = "Düzey ve bağlam seçimi soru oyunlarında geçerlidir. Eşleştirme, gruplama ve sıralama oyunları \"Tümü\" seçiliyken açılır.";
+  const SECIM = { quiz: "Bu seçimde yeterli soru yok.", pairs: KART, groups: KART, orders: KART };
   const SACRED = ["balon", "meyve", "kostebek"];
 
   function items(id, o, grade) {
@@ -110,7 +115,7 @@ const UYGUN = (function () {
   /* pools: aynı çıktının (her tohumdan) havuzları. meta: { course, grade, text, kardes }.
      Dönüş: { <şablon>: { ok, why } } */
   function judge(pools, meta) {
-    const m = meta || {}, out = {};
+    const m = meta || {}, out = {}, yok = m.secim ? SECIM : NONE;
     Object.keys(RULES).forEach(id => {
       const r = RULES[id];
       // Saygı kuralları içerikten önce gelir: gerekçe olarak da onlar gösterilir.
@@ -120,13 +125,14 @@ const UYGUN = (function () {
         const tam = h => h.kendi >= YARIS / 2 && h.qs.length >= YARIS;
         // Süre kuralı yüzünden kapanıyorsa (süresiz havuz yeterliyken) gerekçe olarak o kural gösterilir.
         out[id] = tam(havuz(id, pools, m.grade, m.kardes)) ? { ok: true, why: "" }
-          : { ok: false, why: r.keep && tam(havuz("zirve", pools, m.grade, m.kardes)) ? r.why : "Yarışma en az " + YARIS + " soru ister; bu çıktıda ve temasında yeterli soru yok." };
+          : { ok: false, why: r.keep && tam(havuz("zirve", pools, m.grade, m.kardes)) ? r.why
+            : "Yarışma en az " + YARIS + " soru ister; " + (m.secim ? "bu seçimde yeterli soru yok." : "bu çıktıda ve temasında yeterli soru yok.") };
         return;
       }
       let ok = true, why = "";
       for (const o of pools) {
         const all = (o && o[r.need]) || [];
-        if (all.length < r.min) { ok = false; why = NONE[r.need]; break; }
+        if (all.length < r.min) { ok = false; why = yok[r.need]; break; }
         if (items(id, o, m.grade).length < r.min) { ok = false; why = r.why; break; }
       }
       // Yanlış yazılışlar (ör. "herkez") hafıza oyununda defalarca görülüp akılda kalmamalı.

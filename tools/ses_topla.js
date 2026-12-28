@@ -1,27 +1,33 @@
 // Seslendirilecek bütün metinleri toplar: node tools/ses_topla.js çıktı.json
 // Arayüz cümleleri, oyun tanıtımları ve her öğrenme çıktısının (bütün tohumlarla) soru, seçenek, kart metinleri.
 // Çıktı: { items: [{k, t, l}], packs: {paket: [k, ...]} }. Paket = ders-sınıf-tema; arayüz cümleleri "ui" paketindedir.
+// --deneme: yalnızca deneme çıktıları (icerik/deneme.js) deneme modundaki içerikleriyle ve arayüz cümleleri toplanır; hepsi "deneme"
+// paketine girer (tools/ses_deneme.py bu listeyi yeni sesle seslendirir). Çok satırlı metinlerde satırlar r alanında korunur.
 const fs = require('fs');
 const load = require('./load.js');
-const files = ['ses.js', 'mufredat.js', 'kayit.js', 'data.js', 'data-mat.js', 'data-extra.js', 'icerik/eski.js', 'icerik/mat.js', 'icerik/hb.js', 'icerik/fen.js', 'icerik/sosyal.js', 'icerik/ihvd.js', 'icerik/trafik.js', 'icerik/dkab.js', 'icerik/ing.js', 'icerik/tr.js', 'icerik/sanat.js'];
-const X = load(files, ['MUF', 'BANK', 'sesKey', 'sesMetin', 'sesDil']);
+const files = ['ses.js', 'mufredat.js', 'kayit.js', 'uygunluk.js', 'data.js', 'data-mat.js', 'data-extra.js', 'icerik/eski.js', 'icerik/mat.js', 'icerik/hb.js', 'icerik/fen.js', 'icerik/sosyal.js', 'icerik/ihvd.js', 'icerik/trafik.js', 'icerik/dkab.js', 'icerik/ing.js', 'icerik/tr.js', 'icerik/sanat.js', 'icerik/deneme.js'];
+const X = load(files, ['MUF', 'BANK', 'UYGUN', 'sesKey', 'sesMetin', 'sesDil']);
+const DENEME = process.argv.includes('--deneme'), UI = DENEME ? 'deneme' : 'ui';
+const cikis = process.argv.slice(2).filter(a => !a.startsWith('--'))[0] || '/tmp/ses_liste.json';
+if (DENEME) X.BANK.DENEME = true;
 const tx = x => Array.isArray(x) ? String(x[0]) : String(x);
 const items = new Map(), packs = {};
 function add(pack, t, l) {
+  const ham = String(t == null ? '' : t);
   t = X.sesMetin(t);
   if (!t || !/[\p{L}\p{N}]/u.test(t)) return;
   const k = X.sesKey(l, t);
   const e = items.get(k);
   if (e && (e.t !== t || e.l !== l)) throw new Error('anahtar çakışması: ' + t + ' / ' + e.t);
-  if (!e) items.set(k, { k, t, l });
+  if (!e) items.set(k, DENEME && /\n/.test(ham.trim()) ? { k, t, l, r: ham } : { k, t, l });
   (packs[pack] = packs[pack] || new Set()).add(k);
 }
 // Arayüz (app.js içindeki sabit cümleler)
 const app = fs.readFileSync(__dirname + '/../app.js', 'utf8');
-for (const m of app.matchAll(/\{ id: "[^"]+", name: "([^"]+)", desc: "([^"]+)"/g)) add('ui', m[1] + '. ' + m[2], 'tr');
-for (const m of app.matchAll(/sayUI\("([^"]+)"\)/g)) add('ui', m[1], 'tr');
+for (const m of app.matchAll(/\{ id: "[^"]+", name: "([^"]+)", desc: "([^"]+)"/g)) add(UI, m[1] + '. ' + m[2], 'tr');
+for (const m of app.matchAll(/sayUI\("([^"]+)"\)/g)) add(UI, m[1], 'tr');
 // ui("...") ile işaretlenen cümleler: bir tabloda durup sonradan sayUI ile okunanlar (karakter sırası, kazanan, takım yönergeleri).
-for (const m of app.matchAll(/\bui\("([^"]+)"\)/g)) add('ui', m[1], 'tr');
+for (const m of app.matchAll(/\bui\("([^"]+)"\)/g)) add(UI, m[1], 'tr');
 // Soru görselindeki metin: uzun metin "Metni dinle" ile, işlem soruyla birlikte okunur (app.js qeEl ile aynı kural).
 const isText = e => e.length > 24 && /[a-zçğıöşü]{3,}/i.test(e);
 let cikti = 0, bozuk = 0;
@@ -31,8 +37,9 @@ for (const [cid, name, gs] of X.MUF.c) for (const [g, us] of gs) {
     const key = seen[code] > 1 ? code + '@' + (ai + 1) : code;
     const inf = X.BANK.info(key);
     if (!inf.ready) return;
+    if (DENEME && !X.BANK.denemeVar(key)) return;
     cikti++;
-    const P = cid + '-' + g + '-' + (ai + 1);
+    const P = DENEME ? 'deneme' : cid + '-' + g + '-' + (ai + 1);
     const isGen = !!X.BANK.raw[key].gen;
     const seeds = isGen ? [...Array(X.BANK.SEEDS).keys()] : [0];
     for (const s of seeds) {
@@ -48,11 +55,18 @@ for (const [cid, name, gs] of X.MUF.c) for (const [g, us] of gs) {
       if (o.pairHint) C(o.pairHint);
       o.groups.forEach(gr => { C(gr.t); gr.i.forEach(i => C(i[0])); gr.c.forEach(c => add(P, 'Yalnızca "' + c[0] + '" olanlara dokun.', 'tr')); });
       o.orders.forEach(or => { C(or.t); or.i.forEach(i => C(tx(i))); });
+      // Deneme: yarışma havuzuna aynı temadan girebilecek sorular da aynı sesle okunsun.
+      if (DENEME) {
+        const kardes = u[1].map(([c]) => seen[c] > 1 ? c + '@' + (ai + 1) : c).filter(k => k !== key && X.BANK.info(k).ready).map(k => ({ code: k, pool: X.BANK.get(k, 0) }));
+        ['zirve', 'yarisma'].forEach(id => X.UYGUN.havuz(id, [o], g, kardes).qs.forEach(q => {
+          C(q.q); if (q.lead) C(q.lead); if (q.so !== 0) q.o.forEach(x => C(tx(x)));
+          const e = q.e || ''; if (isText(e)) C(e); else if (/\d/.test(e)) C(e); }));
+      }
     }
   }));
 }
 const out = { items: [...items.values()], packs: Object.fromEntries(Object.entries(packs).map(([p, s]) => [p, [...s]])) };
-fs.writeFileSync(process.argv[2] || '/tmp/ses_liste.json', JSON.stringify(out));
+fs.writeFileSync(cikis, JSON.stringify(out));
 const by = {}; out.items.forEach(x => { by[x.l] = (by[x.l] || 0) + 1; });
 const refs = Object.values(out.packs).reduce((a, s) => a + s.length, 0);
 console.log('çıktı', cikti, 'benzersiz ses', out.items.length, JSON.stringify(by), 'paket', Object.keys(out.packs).length, 'paket içi toplam', refs, 'karakter', out.items.reduce((a, x) => a + x.t.length, 0), 'tohum tutarsız', bozuk);

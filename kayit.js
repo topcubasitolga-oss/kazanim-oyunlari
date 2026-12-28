@@ -9,7 +9,17 @@
      s Yönerge | birinci | ikinci | üçüncü                 sıralama (doğru sırayla yazılır)
      h Eşleştirme ipucu
    Alt satıra geçmek için ¶ kullanılır.
-   Her metne "~görsel" eklenebilir: "Elma~🍎". */
+   Her metne "~görsel" eklenebilir: "Elma~🍎".
+
+   Düzey etiketi: q harfinin hemen ardına bilişsel basamağın numarası yazılır (q1 ... q6).
+     1 hatırlama, 2 anlama, 3 uygulama, 4 çözümleme, 5 değerlendirme, 6 yaratma
+     Ekranda üç küme gösterilir (BANK.kume): 1 hatırlama, 2-3 anlama ve uygulama, 4-6 üst düzey düşünme.
+   Bağlam: "b Başlık¶Metin" satırı bir bağlam açar; ardından gelen q satırları o bağlamın sorularıdır.
+     Bağlam metni sorunun görsel alanına yerleşir (q.e), soru bağlamın sıra numarasını taşır (q.ctx).
+     Bağlam, q olmayan ilk satırda ya da boş bir b satırında kapanır.
+
+   Deneme içeriği (BANK.deneme): aynı yazımla ayrı bir depoda durur ve yalnızca deneme modunda (adreste ?deneme)
+   havuza katılır; o çıktının soruları deneme deposundakilerle değişir, eşleştirme, gruplama ve sıralama aynı kalır. */
 const BANK = (function () {
   const M = Object.create(null);
   const FITS = { u: "uygun", k: "kismen", d: "degil" };
@@ -19,22 +29,33 @@ const BANK = (function () {
   const nl = s => s.replace(/¶/g, "\n");
   const opt = s => { s = nl(s.trim()); const i = s.lastIndexOf("~"); return i > 0 ? [s.slice(0, i).trim(), s.slice(i + 1).trim()] : s; };
   const pairOf = s => { const o = opt(s); return Array.isArray(o) ? o : [o, ""]; };
-  function dsl(src) {
-    let cur = null;
+  function dsl(src, depo) {
+    const S = depo || M;
+    let cur = null, ctx = null;
     src.split("\n").forEach(raw => {
       const line = raw.trim();
       if (!line || line.startsWith("//")) return;
-      const t = line[0], rest = line.slice(1).trim();
+      const t = line[0];
+      // q3 Soru | ... : q harfine bitişik rakam düzey etiketidir.
+      const lv = t === "q" && /^[1-6]\s/.test(line.slice(1)) ? +line[1] : 0;
+      const rest = line.slice(lv ? 2 : 1).trim();
+      if (t !== "q") ctx = null;
       if (t === "#") {
         const m = rest.match(/^(\S+)\s*([ukd])?(?:\s+(.*))?$/);
-        cur = put(m[1], {});
+        cur = S[m[1]] = Object.assign(S[m[1]] || {}, {});
         ["quiz", "pairs", "groups", "orders"].forEach(k => { cur[k] = cur[k] || []; });
         if (m[2]) { cur.fit = FITS[m[2]]; if (m[3]) cur.fitNote = m[3]; }
         return;
       }
       if (!cur) return;
+      if (t === "b") { if (rest) { cur.ctxN = (cur.ctxN || 0) + 1; ctx = { n: cur.ctxN, t: nl(rest) }; } return; }
       const f = rest.split("|").map(x => x.trim());
-      if (t === "q") cur.quiz.push({ q: nl(f[0]), e: nl(f[1] || ""), o: f.slice(2).filter(Boolean).map(opt) });
+      if (t === "q") {
+        const q = { q: nl(f[0]), e: ctx ? ctx.t : nl(f[1] || ""), o: f.slice(2).filter(Boolean).map(opt) };
+        if (lv) q.lv = lv;
+        if (ctx) q.ctx = ctx.n;
+        cur.quiz.push(q);
+      }
       else if (t === "p") cur.pairs.push([opt(f[0]), opt(f[1])]);
       else if (t === "g") {
         const c = [], i = [];
@@ -61,7 +82,9 @@ const BANK = (function () {
   function get(key, seed) {
     const e = M[key];
     if (!e) return null;
-    const o = { quiz: (e.quiz || []).slice(), pairs: (e.pairs || []).slice(), groups: (e.groups || []).slice(), orders: (e.orders || []).slice(),
+    // Deneme modunda çıktının soruları deneme deposundakilerle değişir (düzey etiketli ve bağlam temelli sorular).
+    const d = api.DENEME ? D[key] : null;
+    const o = { quiz: (d && d.quiz.length ? d.quiz : e.quiz || []).slice(), pairs: (e.pairs || []).slice(), groups: (e.groups || []).slice(), orders: (e.orders || []).slice(),
       pairHint: e.pairHint, fit: e.fit, fitNote: e.fitNote || "", lang: e.lang };
     if (e.gen) {
       let g = null;
@@ -83,5 +106,13 @@ const BANK = (function () {
     if (!o.fit) o.fit = "uygun";
     return o;
   }
-  return { put, gen, mark, dsl, get, info, raw: M, SEEDS };
+  /* Düzey kümeleri ve bağlam süzgeci. sec: "" hepsi, "1" hatırlama, "2" anlama ve uygulama, "3" üst düzey düşünme, "b" bağlam temelli. */
+  const kume = lv => lv >= 4 ? 3 : lv >= 2 ? 2 : lv === 1 ? 1 : 0;
+  const uyar = (q, sec) => !sec || (sec === "b" ? !!q.ctx : kume(q.lv) === +sec);
+  const D = Object.create(null);
+  const api = { put, gen, mark, dsl, get, info, raw: M, SEEDS, kume, uyar,
+    deneme: src => dsl(src, D), denemeVar: key => !!D[key], denemeler: () => Object.keys(D),
+    // Deneme modu: adreste ?deneme varsa açılır (araçlar BANK.DENEME = true yazarak açar).
+    DENEME: typeof location !== "undefined" && /[?&]deneme(?:[=&]|$)/.test(location.search || "") };
+  return api;
 })();

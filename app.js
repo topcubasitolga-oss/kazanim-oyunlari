@@ -55,7 +55,7 @@
     const BASE = "ses/";
     const idx = {}, bufs = {}, urls = new Map();
     const aud = new Audio(); aud.preload = "auto";
-    let area = null, qid = 0, done = null, unlocked = false;
+    let area = null, once = null, qid = 0, done = null, unlocked = false;
     const SILENT = "data:audio/mpeg;base64,//NAxAAAAANIAAAAAExBTUU0LjBVVVVVVVVVVVVVVVVMQU1FNC4wVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEWwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4wVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
     // iPad ve iPhone, sesin ilk kez bir dokunuşla başlatılmasını ister.
     function unlock() {
@@ -91,16 +91,17 @@
       if (!probe) { const first = part(pk, off, len); probe = first.then(() => !bufs[pk], () => true); return first; }
       return probe.then(ok => ok ? part(pk, off, len) : whole(pk).then(b => b.slice(off, off + len)));
     }
+    // Ses önce deneme dizininde (varsa), sonra temanın dizininde, en son arayüz dizininde aranır.
     function clip(t, l) {
-      const k = sesKey(l, t);
-      if (urls.has(k)) return urls.get(k);
-      const p = Promise.all([index("ui"), index(area)]).then(([u, a]) => {
-        const loc = (a && a.get(k)) || (u && u.get(k));
+      const k = sesKey(l, t), ck = (once || "") + "|" + k;
+      if (urls.has(ck)) return urls.get(ck);
+      const p = Promise.all([index("ui"), index(area), index(once)]).then(([u, a, d]) => {
+        const loc = (d && d.get(k)) || (a && a.get(k)) || (u && u.get(k));
         if (!loc) return null;
         return bytes(loc[0], loc[1], loc[2]).then(b => URL.createObjectURL(new Blob([b], { type: "audio/mpeg" })));
       }).catch(() => null);
-      urls.set(k, p);
-      p.then(u => { if (!u) urls.delete(k); });
+      urls.set(ck, p);
+      p.then(u => { if (!u) urls.delete(ck); });
       return p;
     }
     function bestVoice(l) {
@@ -150,7 +151,7 @@
         await new Promise(r => setTimeout(r, 140));
       }
     }
-    return { speak, stop, area: a => { area = a; index("ui"); index(a); }, prefetch: list => list.forEach(([t, l]) => clip(t, l)) };
+    return { speak, stop, area: a => { area = a; index("ui"); index(a); }, deneme: n => { once = n || null; index(once); }, prefetch: list => list.forEach(([t, l]) => clip(t, l)) };
   })();
   const speakable = t => t != null && /[\p{L}\p{N}]/u.test(String(t));
   const parts = (list, ui) => [].concat(list).filter(speakable).map(t => [sesMetin(t), ui ? "tr" : sesDil(curLang, sesMetin(t))]);
@@ -370,7 +371,18 @@
   const low = s => String(s).toLocaleLowerCase("tr");
 
   /* ---------- seçim ekranı ---------- */
-  const sel = { grade: null, course: null, area: null, key: null, q: "" };
+  const sel = { grade: null, course: null, area: null, key: null, q: "", duz: "" };
+  /* Düzey ve bağlam süzgeci. Soruları etiketli çıktılarda açılır (kayit.js: q1 ... q6, b). Etiket altı basamaktır,
+     ekranda üç küme ve bağlam seçeneği gösterilir. Seçim adresin beşinci parçasıdır: #/2/hayat/2/HB.2.2.1/b */
+  const BLOOM = ["", "hatırlama", "anlama", "uygulama", "çözümleme", "değerlendirme", "yaratma"];
+  const DUZ = [
+    { id: "", ad: "Tümü", tanim: "Bütün sorular ve bütün oyunlar." },
+    { id: "1", ad: "Hatırlama", tanim: "Öğrenilen bilgiyi tanıma ve söyleme soruları." },
+    { id: "2", ad: "Anlama ve uygulama", tanim: "Nedenini açıklama, sonucunu kestirme ve bilgiyi günlük bir durumda kullanma soruları." },
+    { id: "3", ad: "Üst düzey düşünme", tanim: "Karşılaştırma, neden ile sonucu ilişkilendirme ve en uygun çözümü seçme soruları." },
+    { id: "b", ad: "Bağlam temelli", tanim: "Kısa bir metin ya da çizelge verilir, sorular ona bakılarak çözülür. Her bağlamın üç sorusu vardır: bilgiyi bul, ilişkiyi kur, karar ver." }
+  ];
+  const duzAd = id => (DUZ.find(d => d.id === id) || DUZ[0]).ad;
   function readHash(parts) {
     const p = parts || (location.hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
     const g = +p[0];
@@ -383,28 +395,66 @@
     if (!a) return;
     sel.area = a.no;
     if (a.outs.some(o => o.key === p[3])) sel.key = p[3];
+    if (sel.key && DUZ.some(d => d.id && d.id === p[4])) sel.duz = p[4];
   }
   function writeHash() {
     // Adres sınıfla başlar; dersten başlanıp sınıf henüz seçilmediyse adrese bir şey yazılmaz.
     const p = sel.grade ? [sel.grade, sel.course, sel.area, sel.key].filter(x => x !== null && x !== "") : [];
+    if (sel.key && sel.duz) p.push(sel.duz);
     try { history.replaceState(null, "", p.length ? "#/" + p.map(x => encodeURIComponent(String(x))).join("/") : location.pathname + location.search); } catch (e) {}
   }
   let cur = null;
   function outcomeObj(x) {
-    if (!cur || cur.key !== x.key) {
+    if (!cur || cur.key !== x.key || cur.duz !== sel.duz) {
       const p = BANK.get(x.key) || { quiz: [], pairs: [], groups: [], orders: [], fit: null, fitNote: "" };
       // Şablonların açık olup olmadığı çıktının bütün tohumlarına bakılarak belirlenir; liste her açılışta aynı kalır.
-      const raw = BANK.raw[x.key], pools = raw && raw.gen ? Array.from({ length: BANK.SEEDS }, (_, k) => BANK.get(x.key, k)) : [p];
+      const raw = BANK.raw[x.key];
+      let pools = raw && raw.gen ? Array.from({ length: BANK.SEEDS }, (_, k) => BANK.get(x.key, k)) : [p];
       // Yarışmalar en az 10 soru ister; havuz yetmezse aynı temadaki öbür hazır çıktıların sorularıyla tamamlanır (uygunluk.js).
       const c = COURSES.find(y => y.id === x.course), cg = c && c.grades.find(y => y.g === x.grade), ar = cg && cg.areas.find(a => a.no === x.area);
-      const kardes = (ar ? ar.outs : []).filter(y => y.key !== x.key && BANK.info(y.key).ready).map(y => ({ code: y.code, pool: BANK.get(y.key, 0) }));
-      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course, pools, kardes,
-        uy: UYGUN.judge(pools, { course: x.course, grade: x.grade, text: x.text, kardes }) });
+      let kardes = (ar ? ar.outs : []).filter(y => y.key !== x.key && BANK.info(y.key).ready).map(y => ({ code: y.code, pool: BANK.get(y.key, 0) }));
+      // Düzey ve bağlam süzgeci: sorular etiketliyse açılır; her seçenekteki soru sayısı süzülmemiş havuzdan sayılır.
+      const say = p.quiz.some(q => q.lv) ? Object.fromEntries(DUZ.map(d => [d.id, p.quiz.filter(q => BANK.uyar(q, d.id)).length])) : null;
+      if (sel.duz && !(say && say[sel.duz])) { sel.duz = ""; writeHash(); }
+      const duz = sel.duz, ozet = meta(p);   // başlıktaki özet seçimden etkilenmez: seçenek değişince sayfa oynamasın
+      if (duz) {
+        // Seçim yalnızca soruları süzer: etiket sorulardadır. Yarışma havuzu da yalnızca seçimdeki sorulardan kurulur.
+        const suz = o => Object.assign({}, o, { quiz: o.quiz.filter(q => BANK.uyar(q, duz)), pairs: [], groups: [], orders: [], pairHint: undefined });
+        pools = pools.map(suz); Object.assign(p, suz(p)); kardes = [];
+      }
+      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course, pools, kardes, say, duz, ozet,
+        uy: UYGUN.judge(pools, { course: x.course, grade: x.grade, text: x.text, kardes, secim: !!duz }) });
     }
     SES.area(x.course + "-" + x.grade + "-" + x.area);
+    // Deneme çıktısında bütün sesler deneme paketinden (yeni ses) gelir.
+    SES.deneme(BANK.DENEME && BANK.denemeVar(x.key) ? "deneme" : null);
     return cur;
   }
-  function choose(x) { sel.grade = x.grade; sel.course = x.course; sel.area = x.area; sel.key = x.key; sel.q = ""; cur = null; showHome("games"); }
+  function choose(x) { sel.grade = x.grade; sel.course = x.course; sel.area = x.area; sel.key = x.key; sel.q = ""; sel.duz = ""; cur = null; showHome("games"); }
+  // Düzey ve bağlam seçici: her seçenekte o türden kaç soru olduğu yazar; sorusu olmayan seçenek kapalıdır.
+  function duzSecici(o) {
+    return h("div.duzsec",
+      h("h3.altbas", "Soru türü"),
+      h("div.suzgec", { role: "group", "aria-label": "Soruları düzeye ya da bağlama göre seç" }, DUZ.map(d =>
+        h("button.suz" + (d.id === o.duz ? ".on" : ""), { type: "button", "aria-pressed": String(d.id === o.duz), disabled: o.say[d.id] ? null : "",
+          onclick: () => { sel.duz = d.id; cur = null; showHome("duz"); } }, d.ad, h("span.suz-say", String(o.say[d.id]))))),
+      h("p.duz-tanim", (DUZ.find(d => d.id === o.duz) || DUZ[0]).tanim));
+  }
+  // Deneme modunda sorunun etiketi sorunun üstünde yazar (öğretmen ve uzman denetimi için).
+  function duzeyEl(q) {
+    if (!BANK.DENEME || !q.lv) return null;
+    const k = BANK.kume(q.lv), ad = DUZ[k].ad;
+    return h("p.qduzey.k" + k, h("b", ad), ad.toLocaleLowerCase("tr") === BLOOM[q.lv] ? "" : ": " + BLOOM[q.lv]);
+  }
+  // Bağlam soruları dağılmaz: aynı bağlamın soruları yazıldığı sırayla art arda gelir (bilgiyi bul, ilişkiyi kur, karar ver).
+  function soruSec(qs, n) {
+    if (!qs.some(q => q.ctx)) return pick(qs, Math.min(n, qs.length));
+    const birim = [], g = new Map();
+    qs.forEach(q => { if (!q.ctx) return birim.push([q]); if (!g.has(q.ctx)) { g.set(q.ctx, []); birim.push(g.get(q.ctx)); } g.get(q.ctx).push(q); });
+    const out = [];
+    for (const b of shuffle(birim)) { if (out.length + b.length <= n) out.push(...b); if (out.length >= n) break; }
+    return out.length ? out : birim[0].slice(0, n);
+  }
   function ocard(x, crumb) {
     const s = status(x);
     return h("button.cikti.d-" + s + (sel.key === x.key && !crumb ? ".on" : ""), { type: "button", "aria-pressed": crumb ? null : String(sel.key === x.key), onclick: () => choose(x) },
@@ -438,12 +488,13 @@
     return h("div.oyunlar-sar",
       ust ? h("h3.altbas", "Yarışmalar") : null, ust,
       ust && oyun.length ? h("h3.altbas", "Oyunlar") : null, oyun.length ? box : null,
-      off.length ? h("details.uymayan", h("summary", "Bu çıktıya uymayan " + off.length + " şablon gösterilmiyor"),
+      off.length ? h("details.uymayan", h("summary", o.duz ? "Bu seçimde açılmayan " + off.length + " şablon var" : "Bu çıktıya uymayan " + off.length + " şablon gösterilmiyor"),
         h("ul", [...why].map(([w, names]) => h("li", h("b", names.join(", ")), ": ", w)))) : null);
   }
   function showHome(focus) {
     hush();
     curLang = "tr";
+    if (!sel.key) sel.duz = "";
     writeHash();
     const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const course = COURSES.find(c => c.id === sel.course) || null;
@@ -451,7 +502,7 @@
     const area = cg ? cg.areas.find(a => a.no === sel.area) || null : null;
     const out = area ? area.outs.find(x => x.key === sel.key) || null : null;
     const word = cg ? areaWord(cg) : "Tema";
-    const reset = () => { sel.area = null; sel.key = null; cur = null; };
+    const reset = () => { sel.area = null; sel.key = null; sel.duz = ""; cur = null; };
     // Sınıf seçilince ders o sınıfta yoksa ders de bırakılır; varsa ders kalır, tema ve çıktı yeniden seçilir.
     function pickGrade(g, from) {
       sel.grade = g;
@@ -546,6 +597,11 @@
       iz = h("section.secim", { id: "iz", "aria-label": "Seçim" }, h("div.secim-ic", kids));
     }
 
+    // Deneme modu bandı: denenen çıktıya tek dokunuşla gidilir.
+    const denemeBant = BANK.DENEME ? h("p.denemebant", h("span", h("b", "Deneme modu açık."), " Düzey etiketleri, bağlam temelli sorular ve yeni ses bu çıktıda deneniyor:"),
+      BANK.denemeler().map(k => OUTS.find(x => x.key === k)).filter(Boolean).map(x =>
+        h("button.metindug", { type: "button", onclick: () => choose(x) }, x.code + ", " + x.grade + ". sınıf " + x.cname))) : null;
+
     let gamesBox;
     if (out) {
       const o = outcomeObj(out);
@@ -554,9 +610,12 @@
         h("div.oyunbol-bas",
           h("p.oyunbol-yol", sel.grade + ". sınıf, " + course.name + ", " + area.title),
           h("h2", out.text),
-          h("div.oyunbol-ek", h("span.kod", out.code), h("span.rozet.d-" + s, ST[s]), playable(s) ? h("span.sayilar", meta(o)) : null)),
+          h("div.oyunbol-ek", h("span.kod", out.code), h("span.rozet.d-" + s, ST[s]), playable(s) ? h("span.sayilar", o.ozet) : null)),
         o.fitNote ? h("p.bilginot", o.fitNote) : null,
+        BANK.DENEME && BANK.denemeVar(out.key) ? h("p.bilginot.deneme", h("b", "Deneme modu. "),
+          "Bu çıktıda sorular düzeye göre etiketlendi, bağlam temelli sorular eklendi ve seslendirme yeni sesle yapılıyor. Öbür ziyaretçiler bu sürümü görmez.") : null,
         out.sb.length ? h("details.surec", h("summary", "Süreç bileşenleri (" + out.sb.length + ")"), h("ul", out.sb.map(t => h("li", t)))) : null,
+        playable(s) && o.say ? duzSecici(o) : null,
         playable(s) ? gamesGrid(o) : h("p.bilginot.yumusak", s === "degil"
           ? "Bu öğrenme çıktısı uygulama, üretim ya da hareketle çalışılır; oyun şablonu önerilmiyor. Aynı temadaki diğer çıktılara göz atabilirsin."
           : "Bu öğrenme çıktısının oyunları hazırlanıyor. Aynı temadaki hazır çıktılardan birini seçebilirsin."));
@@ -568,6 +627,7 @@
     app.replaceChildren(
       kapak,
       h("main.ev",
+        denemeBant,
         results,
         h("section.dersbolum", { id: "dersler", "aria-labelledby": "dersler-h" },
           h("div.bolbas", h("div", h("h2", { id: "dersler-h" }, "Derslere göz at"),
@@ -578,6 +638,7 @@
         gamesBox,
         h("footer.altlik",
           h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
+          BANK.DENEME ? h("p", "Deneme modundaki ses: Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı). Sesler bilgisayarla üretilmiştir.") : null,
           h("p", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). Tavus, öbür karakterler ve oyun sahneleri Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Yazı tipi: Lexend (OFL).")))
     );
     // Seçimden sonra sayfa, yeni açılan bölüme kayar; odak oradaki ilk düğmeye geçer.
@@ -586,6 +647,7 @@
     if (focus === "games" && out) { const g = document.getElementById("games"); g && g.scrollIntoView({ block: "start" }); }
     else if (focus === "dersler") { scroll(document.getElementById("dersler"), "start"); put(".dersizgara .derskart"); }
     else if (focus === "filtre") put(".suzgec .on");
+    else if (focus === "duz") put(".duzsec .suz.on");
     else if (focus === "iz") { scroll(document.getElementById("iz"), "start"); put("#iz .sinif, #iz .temakart"); }
     else if (focus === "area") { scroll(document.querySelector("#iz .ciktilar"), "nearest"); put("#iz .ciktilar .cikti"); }
     else if (!focus) window.scrollTo(0, 0);
@@ -624,9 +686,9 @@
     if (g.yaris) {
       // Sorular çıktının kendi havuzundan gelir; 10'a ulaşmıyorsa aynı temadaki öbür çıktılardan tamamlanır ve bu açıkça yazılır.
       const hv = UYGUN.havuz(g.id, o.pools, o.grade, o.kardes);
-      bilgi = h("p.havuz", hv.ek ? hv.qs.length + " soru: " + hv.kendi + " tanesi bu çıktıdan, " + hv.ek + " tanesi aynı temadan." : hv.qs.length + " soruluk havuz.");
+      bilgi = h("p.havuz", hv.ek ? hv.qs.length + " soru: " + hv.kendi + " tanesi bu çıktıdan, " + hv.ek + " tanesi aynı temadan." : (o.duz ? duzAd(o.duz) + ": " : "") + hv.qs.length + " soruluk havuz.");
       onYukle(KISI.map(k => kisiSrc(k.id)));
-    }
+    } else if (o.duz) bilgi = h("p.havuz", duzAd(o.duz) + ": " + use(g, o).length + " soru.");
     shell(g, o, null, h("div.stage", h("div.startcard",
         mascot(),
         h("span.code", o.code),
@@ -666,7 +728,7 @@
   function askQuestion(root, q, cb, once) {
     const opts = shuffle(q.o.map((x, i) => Object.assign(norm(x), { ok: i === 0 })));
     let tried = false, done = false;
-    const grid = h("div.opts");
+    const grid = h("div.opts" + (q.ctx ? ".baglam" : ""));
     opts.forEach(op => {
       const b = h("button.opt", { type: "button", onclick: () => {
         if (done) return;
@@ -678,7 +740,8 @@
         q.so !== 0 && speakable(op.t) ? h("button.ospk", { type: "button", "aria-label": op.t + " seçeneğini dinle", onclick: () => say(op.t) }, "🔊") : null));
     });
     root.replaceChildren(
-      h("div.q",
+      h("div.q" + (q.ctx ? ".baglam" : ""),
+        duzeyEl(q),
         qeEl(q.e),
         h("h2", q.q),
         h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")),
@@ -689,7 +752,7 @@
 
   /* ---------- 1. Bil Bakalım ---------- */
   function playTest(g, o) {
-    const qs = pick(o.quiz, Math.min(6, o.quiz.length));
+    const qs = soruSec(o.quiz, 6);
     const st = stage(g, o, qs.length);
     let i = 0, score = 0;
     (function next() {
@@ -907,7 +970,7 @@
         later(() => { i++; next(); }, 1100);
       } }, label);
       st.body.replaceChildren(
-        h("div.q", qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say([exprOf(q.e), q.q, shown.t]) }, "🔊 Dinle")),
+        h("div.q" + (q.ctx ? ".baglam" : ""), duzeyEl(q), qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say([exprOf(q.e), q.q, shown.t]) }, "🔊 Dinle")),
         h("p.lead", "Bu cevap doğru mu?"), card,
         h("div.tfrow", mk("✔ Doğru", true, "yes"), mk("✘ Yanlış", false, "no")));
       say([exprOf(q.e), q.q, shown.t]);
@@ -998,7 +1061,7 @@
     };
     document.addEventListener("keydown", onKey);
     const el = h("div.ysoru",
-      h("div.q", q.lead ? h("p.qlead", q.lead) : null, qeEl(q.e), h("h2", q.q),
+      h("div.q", duzeyEl(q), q.lead ? h("p.qlead", q.lead) : null, qeEl(q.e), h("h2", q.q),
         h("button.listen", { type: "button", onclick: () => say(metin()) }, "🔊 Dinle")),
       grid);
     return {
