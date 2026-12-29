@@ -14,6 +14,7 @@ kare.py, ciz.py) gerekir; araç kutusu bu depoda yoktur.
 | `ko3_ciz.py` | Şablon resimlerini çizer: `python ko3_ciz.py k_balon,k_kutu onizleme` ya da `python ko3_ciz.py k_balon son 800`. |
 | `ko4.py` | Rozetler (`r_ilk` … `r_okur`, on iki tane: kil bir madalyon ve önünde tek nesne) ve tanıtım sayfasının sahnesi (`k_tanitim`: Tavus, panda, tilki, soru tahtası, kupa). `ko3.py` üstüne kuruludur; araç kutusundan `ko2.py`, `kare.py`, `nesne*.py` gerekir. |
 | `ko4_ciz.py` | Bunları çizer: `python ko4_ciz.py r_ilk,r_yildiz onizleme`, `python ko4_ciz.py hepsi son 384`, `python ko4_ciz.py k_tanitim son 1200`. |
+| `aslan_oneri.py` | Öneri, sitede kullanılmıyor: aslanın tüylü, yeleli yeni modeli ("Canlı Karakter" yöntemi; o yeteneğin `yogur.py` dosyası gerekir). `python aslan_oneri.py 900 48 -24 aslan.png selam`. Onaylanırsa bütün karakterler bu yöntemle yeniden modellenecek. |
 | `ko_kisi.py` | İbibik karakteri (eski maskot; sitede artık kullanılmıyor). |
 | `ko_tavsan.py` | Tavşanı kulakları kesilmeyecek biçimde daha yüksek karede çizer. |
 
