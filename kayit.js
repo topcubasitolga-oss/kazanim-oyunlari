@@ -131,7 +131,8 @@ const BANK = (function () {
   const D = Object.create(null);
   const api = { put, gen, mark, dsl, get, info, raw: M, SEEDS, kume, uyar,
     deneme: src => dsl(src, D), denemeVar: key => !!D[key], denemeler: () => Object.keys(D),
-    // Deneme modu: adreste ?deneme varsa açılır (araçlar BANK.DENEME = true yazarak açar).
-    DENEME: typeof location !== "undefined" && /[?&]deneme(?:[=&]|$)/.test(location.search || "") };
+    // Deneme modu: adreste ?deneme varsa açılır (araçlar BANK.DENEME = true yazarak açar). Claude'daki kopya (yalnızca sahibinin gördüğü
+    // sayfa; window.claude oradadır) hep deneme modundadır: adresine sorgu eklenemez, yeni özellikler orada da denenebilsin.
+    DENEME: (typeof location !== "undefined" && /[?&]deneme(?:[=&]|$)/.test(location.search || "")) || (typeof window !== "undefined" && !!(window.claude && window.claude.use)) };
   return api;
 })();

@@ -58,16 +58,26 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `icerik/deneme.js` | Denenen içerik: yalnızca deneme modunda (`?deneme`) havuza katılır; onaylanınca dersin dosyasına taşınır. Şu an boş |
 | `data*.js` | 1. sınıf pilot havuzları (Hayat Bilgisi Ben ve Okulum, Matematik 1. ve 4. tema) |
 | `app.js`, `style.css` | Uygulama ve görünüm (renk, yazı, hareket belirteçleri `style.css` başında) |
+| `sinif.js` | Sınıf modunun verisi ve hesapları (deneme): sınıf, öğrenci, gönderilen bölüm, sonuç, puan, rozet, sıralama, raporlar. Ekran çizmez; Node'da denenir |
+| `sinif-ekran.js` | Sınıf modunun ekranları: öğretmen paneli, okul paneli, öğrenci girişi ve sayfası, oyun sonu kazanç kartı |
+| `asistan.js` | "Tavus'la düşün" yapay zekâ asistanının kuralları, taşıyıcısı ve korumaları (deneme). Penceresini `app.js` çizer |
+| `kaynak/asistan/` | Asistanın sunucu ucu (`index.ts`): hazır, yayına alınmadı. API anahtarı yalnızca o sunucuda durur |
+| `kaynak/sinif/tablolar.sql` | Sınıf modunun sunucu sürümü için tablo ve erişim kuralı taslağı (uygulanmadı) |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
 | `uygunluk.js` | Şablon uygunluğu: hangi çıktıda hangi şablonun açılacağı ve oyunlara giren öğeler |
 | `tools/check.js` | Bütün havuzları üretip denetler: `node tools/check.js` |
 | `tools/uygunluk_rapor.js` | Çıktı başına açık ve gizli şablonları nedenleriyle listeler (CSV) |
-| `tools/tek_dosya.py` | Siteyi Claude artifact'ı için tek sayfaya toplar (çizimler `emo-*.js` demetlerinde) |
+| `tools/tek_dosya.py` | Siteyi Claude artifact'ı için tek sayfaya toplar (çizimler `emo-*.js` demetlerinde). Claude'daki kopya hep deneme modunda açılır |
 | `ses.js`, `ses/` | Hazır seslendirme: `ses/p/<paket>.mp3` sesler, `ses/i/<tema>.json` dizinler; yeni sesin paketleri `ses/p/c-*.mp3`, dizini `ses/i/c.json`. Yeni sesle okunan dersler `ses.js` içindeki `SES_C` listesindedir |
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
 | `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
 | `img/t/` | Tavus'un büyük çizimleri: ana sayfadaki on iki tüylü yelpaze (`menu.webp`), başlangıç ve bitiş kartları (`selam.webp`, `sevinc.webp`), yüz (`yuz.webp`), site simgeleri |
 | `img/o/` | Şablon resimleri: on yedi şablonun kil nesnelerle kurulmuş 3B resmi (`<oyun>.webp` 640×400, `<oyun>-320.webp` 320×200); oyun kartında, şablon rafında ve oyun içi listede kullanılır |
+| `img/r/` | Rozetler: on iki rozetin 3B resmi (`<rozet>.webp` 256 piksel, `<rozet>-128.webp`) |
+| `tools/sinif_testi.js` | Sınıf modunun hesaplarını dener: `node tools/sinif_testi.js` |
+| `tools/sinif_denet.py` | Sınıf modunu tarayıcıda baştan sona dener: `python3 tools/sinif_denet.py [adres] [--gen 390] [--cek klasör]` |
+| `tools/asistan_testi.js`, `tools/asistan_denet.py` | Asistanın kurallarını, korumalarını ve sunucu ucunu sahte bir modelle; penceresini tarayıcıda dener: `node tools/asistan_testi.js`, `python3 tools/asistan_denet.py [genişlik]` |
+| `tools/rozet_resmi.py` | Rozet çizimlerini iki boyda `img/r/` altına yazar |
 | `tools/css_sadelestir.py` | `style.css` içindeki ölü bildirimleri görünümü değiştirmeden ayıklar |
 | `kaynak/3b/` | 3B sahnelerin Blender betikleri |
 | `tools/kart_resmi.py` | Yarışma kartlarının resimlerini sahne ve karakter dosyalarından derler |
@@ -166,3 +176,29 @@ Yeni bir dersin etiketli soruları ya da yeni bir soru türü herkese açılmada
 - Denenen çıktılar yeni sesle okunur; `node tools/ses_topla.js liste.json --c` onların metinlerini de toplar.
 - Onaylanan içerik dersin kendi dosyasına taşınır: çıktının `q` satırları kalkar, yerine denenen satırlar gelir; taşımadan önce ve sonra havuzlar karşılaştırılır. 2. sınıf Hayat Bilgisi 29 Aralık 2026'da böyle taşındı.
 - Denetim ve test: `node tools/check.js` denenen içeriği ayrıca özetler (yeni yazılan sorularda olumsuz kök uyarısı da verir); `python3 tools/oyun_testi.py --sorgu deneme --sec b --anahtar <çıktı>`.
+
+## Sınıf modu (deneme)
+
+Yalnızca deneme modunda (`?deneme`) açıktır; sıradan ziyaretçi hiçbir parçasını görmez, hiçbir sonuç yazılmaz.
+
+- **Öğretmen** (`#/ogretmen`): sınıf açar, öğrenci adlarını yazar, altı karakterlik sınıf kodunu paylaşır. Bir öğrenme çıktısını bütün sınıfa ya da tek öğrenciye, isterse son günü, şablonu ve soru türüyle gönderir; kapatır, yeniden açar. "Yalnızca gönderdiğim bölümler açık olsun" derse öğrenciler başka bölüme giremez.
+- **Rapor**: öğrenme eksikleri (sınıf oranı yüzde 60'ın altında kalan ya da öğrencilerin dörtte biri zorlanan çıktılar), çıktılara ve öğrencilere göre durum, soru türüne göre doğruluk, son 14 gün, çizelge ve CSV. Durum renkleri hep yazıyla birlikte verilir.
+- **Öğrenci** (`#/sinif`, `#/ben`): sınıf kodunu yazar, adına dokunur. Gönderilen bölümleri, kendi yolculuğunu (geçen haftalarıyla karşılaştırma, ilk ve son oyun), rozetlerini ve öğretmen kapatmadıysa sınıf sıralamasını görür.
+- **Okul** (`#/okul`): kuruma bağlanan sınıfların etkinliği, sınıf sıralaması, okul genelinde zorlanılan çıktılar.
+- **Puan ve rozet**: doğru 10, yıldız 5, gönderilen bölümün ilk bitirilişi 20 puan. On iki rozet kayıtlardan türetilir. Hafıza Kartları, Bilgi Kartları ve Anlat Bakalım doğruluk ölçmez, etkinlik sayılır; Bilgi Yarışması'nın takımlı oyunu kaydedilmez.
+- **Veri**: bu sürümde kayıtlar yalnızca o cihazda durur (tarayıcı deposu, `ko-sinif`); öğrenciden öğretmenin yazdığı addan başka bilgi alınmaz. Cihazlar arası çalışma için sunucu gerekir; tablo taslağı `kaynak/sinif/tablolar.sql` içindedir.
+- "Örnek sınıfı yükle" altı sınıflı uydurma bir okul kurar (raporları dolu görmek için); "Örnek veriyi sil" geri alır.
+
+## Yeni ana sayfa düzeni ve tanıtım sayfası (deneme)
+
+Deneme modunda ana sayfa geniş ekranda kenar boşluklarını kullanır, tüylerin yanında ders adları hep görünür, giriş cümlesi sitenin ne olduğunu söyler. `#/tanitim` sayfası siteyi tanıtır (üç adım, şablonlar, kimler için, sınıf modu, asistan); deneme modunda ilk girişte kendiliğinden açılır. Kurallar `style.css` içinde `.yeni-ev` altındadır; herkese açmak için `app.js` içindeki `YENI_EV` koşulu kaldırılır.
+
+## Tavus'la düşün: yapay zekâ asistanı (deneme)
+
+Bil Bakalım, Kutuyu Aç ve Çarkıfelek'te sorunun altında açılır. Cevabı söylemez; ipucu ve sorularla öğrencinin doğru cevabı kendisinin bulmasını sağlar (Sokratik sorgulama). Süreli yarışmalarda yoktur. Asistanı kullanmak puanı değiştirmez.
+
+- **Nerede çalışır**: şimdilik yalnızca sitenin Claude'daki kopyasında (sayfanın kendi yetenekleriyle; anahtar gerekmez, yanıtı doğal sesle okur, tarayıcı destekliyorsa konuşarak yazılır). Sitede `asistan.js` içindeki `ADRES` boş olduğu için kapalıdır.
+- **Sitede açmak için**: `kaynak/asistan/index.ts` bir sunucuya (ör. Supabase Edge Function) konur; Anthropic API anahtarı o sunucunun gizli değeri olarak hesap sahibi tarafından girilir; ucun adresi `ADRES` olarak yazılır. Anahtar siteye, depoya ya da bir sohbete yazılmaz: sitenin dosyalarını herkes okur.
+- **Korumalar**: kurallar her soruda yeniden gönderilir (sunucu yolunda kuralları sunucu ekler); doğru cevabı anan yanıt gösterilmez, bir kez yeniden istenir, sonra hazır ipucu verilir; soru başına 8 mesaj, mesaj 240 karakter; telefon numarası ve e-posta gönderilmeden silinir; konuşma saklanmaz ve rapora yazılmaz; ilk açılışta yetişkine bilgi verilir.
+- **Yayından önce**: öğrencinin yazdıkları yurt dışındaki bir hizmete gider; veli izni ve aydınlatma metni (KVKK) gerekir. Anthropic'in reşit olmayanlara hizmet veren kurumlardan beklediği önlemler (yaş ve izin, içerik denetimi, izleme ve bildirim, yapay zekâ olduğunun açıkça söylenmesi, düzenli denetim) için: https://support.claude.com/en/articles/9307344
+- Denetim: `node tools/asistan_testi.js` (sahte modelle). Gerçek modelin yanıtları yayından önce elle denenmelidir.

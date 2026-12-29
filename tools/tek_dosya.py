@@ -2,7 +2,7 @@
 # index.html: bütün betikler ve stil içine gömülü tek sayfa.
 # emo-1.js ... emo-4.js: 3B çizimler (data: adresleri; bir dosyada birkaç yüzden fazla olmasın diye bölünür).
 # Sesler (ses/i, ses/p) artifact'a dosya olarak ayrıca yüklenir; sayfa onları göreli yoldan okur.
-# 3B sahneler, karakterler, Tavus çizimleri ve şablon resimleri (img/s, img/k, img/t, img/o) çıktı klasörüne kopyalanır; onlar da ayrı dosya olarak yüklenir.
+# 3B sahneler, karakterler, Tavus çizimleri, şablon resimleri ve rozetler (img/s, img/k, img/t, img/o, img/r) çıktı klasörüne kopyalanır; onlar da ayrı dosya olarak yüklenir.
 import base64, json, re, shutil, sys, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/home/claude/artifact')
@@ -32,9 +32,9 @@ if 'claude:search' not in head:
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
 (out / 'index.html').write_text(html)
 resim = []
-for d in ('s', 'k', 't', 'o'):
+for d in ('s', 'k', 't', 'o', 'r'):
     (out / 'img' / d).mkdir(parents=True, exist_ok=True)
     for f in sorted(p for p in (root / 'img' / d).iterdir() if p.suffix in ('.webp', '.png', '.jpg')):
         shutil.copyfile(f, out / 'img' / d / f.name); resim.append(f)
-print('3B sahne, karakter, Tavus ve şablon resimleri:', len(resim), 'dosya', sum(f.stat().st_size for f in resim) // 1024, 'KB')
+print('3B sahne, karakter, Tavus, şablon ve rozet resimleri:', len(resim), 'dosya', sum(f.stat().st_size for f in resim) // 1024, 'KB')
 print(out / 'index.html', len(html.encode()) // 1024, 'KB', len(scripts), 'betik;', len(emo_files), 'çizim demeti', sum((out / f).stat().st_size for f in emo_files) // 1024, 'KB')
