@@ -24,7 +24,7 @@ Bağlantılar paylaşılabilir: `#/sınıf/ders/tema/çıktı` (ör. `#/2/matema
 
 ## Şablonlar
 
-Yarışmalar: Zirve Yarışması, Bilgi Yarışması. Oyunlar: Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, Çarkıfelek, Doğru mu Yanlış mı, Eşini Bul, Bilgi Kartları, Köstebek Vur, Sırala, Labirent, Uçan Meyve.
+Yarışmalar: Zirve Yarışması, Bilgi Yarışması. Oyunlar: Bil Bakalım, Kutuyu Aç, Balon Patlat, Eşleştir, Hafıza Kartları, Grupla, Çarkıfelek, Doğru mu Yanlış mı, Eşini Bul, Bilgi Kartları, Köstebek Vur, Sırala, Labirent, Uçan Meyve. Deneme modunda bir şablon daha açılır: Anlat Bakalım (sözlü ve açık uçlu sorular; aşağıda "Soru türleri").
 
 ### Yarışmalar
 
@@ -55,7 +55,7 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `mufredat.js` | Öğretim programı: dersler, temalar, öğrenme çıktıları, süreç bileşenleri (`tools/build_muf.py` ile `kaynak/` klasöründen üretilir) |
 | `kayit.js` | İçerik kaydı (BANK) ve kısa yazım ayrıştırıcısı |
 | `icerik/*.js` | Ders havuzları: `tr`, `mat`, `hb`, `fen`, `sosyal`, `ihvd`, `trafik`, `dkab`, `ing`, `sanat`; `eski.js` 1. sınıf pilot havuzlarını bağlar |
-| `icerik/deneme.js` | Deneme içeriği: düzey etiketli ve bağlam temelli sorular (şimdilik HB.2.2.1); yalnızca deneme modunda havuza katılır |
+| `icerik/deneme.js` | Deneme içeriği: soru türleri (düzey etiketli, bağlam temelli, sözlü ve açık uçlu). Şimdilik 2. sınıf Hayat Bilgisi'nin 23 çıktısı; yalnızca deneme modunda havuza katılır |
 | `data*.js` | 1. sınıf pilot havuzları (Hayat Bilgisi Ben ve Okulum, Matematik 1. ve 4. tema) |
 | `app.js`, `style.css` | Uygulama ve görünüm (renk, yazı, hareket belirteçleri `style.css` başında) |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
@@ -67,13 +67,13 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
 | `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
 | `img/t/` | Tavus'un büyük çizimleri: ana sayfadaki on iki tüylü yelpaze (`menu.webp`), başlangıç ve bitiş kartları (`selam.webp`, `sevinc.webp`), yüz (`yuz.webp`), site simgeleri |
-| `img/o/` | Şablon resimleri: on altı oyunun kil nesnelerle kurulmuş 3B resmi (`<oyun>.webp` 640×400, `<oyun>-320.webp` 320×200); oyun kartında, şablon rafında ve oyun içi listede kullanılır |
+| `img/o/` | Şablon resimleri: on altı oyunun ve deneme şablonu Anlat Bakalım'ın kil nesnelerle kurulmuş 3B resmi (`<oyun>.webp` 640×400, `<oyun>-320.webp` 320×200); oyun kartında, şablon rafında ve oyun içi listede kullanılır |
 | `tools/css_sadelestir.py` | `style.css` içindeki ölü bildirimleri görünümü değiştirmeden ayıklar |
 | `kaynak/3b/` | 3B sahnelerin Blender betikleri |
 | `tools/kart_resmi.py` | Yarışma kartlarının resimlerini sahne ve karakter dosyalarından derler |
-| `tools/sablon_resmi.py` | Şablon resimlerini 3B çizimlerden iki boyda (`img/o/`) hazırlar |
+| `tools/sablon_resmi.py` | Şablon resimlerini 3B çizimlerden iki boyda (`img/o/`) hazırlar; yalnızca bir şablon için: `python3 tools/sablon_resmi.py <çizim klasörü> anlat` |
 | `tools/ses_ui.py` | Yalnızca arayüz cümlelerinin ses paketini günceller |
-| `tools/ses_deneme.py` | Deneme paketini (`ses/p/deneme.mp3`, `ses/i/deneme.json`) Supertonic 3 sesiyle üretir |
+| `tools/ses_deneme.py` | Deneme paketlerini (`ses/p/deneme-*.mp3`, `ses/i/deneme.json`) Supertonic 3 sesiyle üretir |
 | `tools/ses_topla.js` → `tools/ses_uret.py` → `tools/ses_paket.py` → `tools/ses_denetle.js` | Seslendirme hattı: metinleri topla, seslendir, paketle, denetle |
 | `tools/okunus.py` | Sayı, kesir, saat, birim, işlem ve kısaltmaların okunuşu |
 | `tools/gorsel_yap.py` | 3B çizim setini üretir |
@@ -87,9 +87,10 @@ python3 -m http.server 8765 &
 python3 tools/oyun_testi.py --url http://127.0.0.1:8765/index.html --boyut 768x1024 --her 1
 ```
 
-Her ders-sınıftan öğrenme çıktısı seçer, 16 oyunun her birini başlatıp `tools/oyun_botu.js` ile oynar. Dokunmadan önce düğmenin
+Her ders-sınıftan öğrenme çıktısı seçer, 16 oyunun (deneme modunda Anlat Bakalım'la 17) her birini başlatıp `tools/oyun_botu.js` ile oynar. Dokunmadan önce düğmenin
 üstünü başka bir öğenin kapatıp kapatmadığına, ekranda olup olmadığına bakar; sayfa hatalarını, yatay taşmayı, kesilen yazıları ve
 bitmeyen oyunları listeler. `--boyut 390x844` telefon, `1366x650` dizüstü için. `--parca 0/2` ve `1/2` ile iki parça paralel koşar.
+`--sorgu deneme` deneme modunu açar (Anlat Bakalım da oynanır), `--sec 1|2|3|b|a` soru türünü seçer, `--anahtar HB.2.2.1` tek çıktıyı sınar.
 Yarışmalarda bot karakter ve oyun biçimi seçer (çıktıya göre tek ya da 2-4 takım), jokerleri dener, her beş sorudan birini bilerek yanlış cevaplar.
 
 ## Seslendirme
@@ -104,7 +105,7 @@ Oyunlardaki bütün cümleler (arayüz, oyun tanıtımları, sorular, seçenekle
 
 ## Görseller
 
-Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Sitenin kahramanı Tavus da aynı yolla çizildi; ana sayfadaki yelpazede her tüyün gözünde bir ders durur. On altı şablonun resmi (oyun kartları, şablon rafı) kil nesneler olarak aynı yolla modellendi (`kaynak/3b/ko3.py`). Yazı ailesi Lexend'dir (SIL OFL; lisans `kaynak/yazi/` altında), Türkçe harfler ve matematik işaretleriyle alt küme olarak `style.css` içine gömülüdür; site dışarıdan yazı tipi yüklemez.
+Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Sitenin kahramanı Tavus da aynı yolla çizildi; ana sayfadaki yelpazede her tüyün gözünde bir ders durur. Şablonların resmi (oyun kartları, şablon rafı) kil nesneler olarak aynı yolla modellendi (`kaynak/3b/ko3.py`). Yazı ailesi Lexend'dir (SIL OFL; lisans `kaynak/yazi/` altında), Türkçe harfler ve matematik işaretleriyle alt küme olarak `style.css` içine gömülüdür; site dışarıdan yazı tipi yüklemez.
 
 Emojiler oyun içinde 3B çizimlerle gösterilir: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 3D (MIT lisansı), bayraklar [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0). Aile ve arkadaş görselleri Fluent kişi çizimlerinden birleştirildi. Lisans metni: `img/e/LICENSE-fluentui-emoji.txt`.
 
@@ -137,24 +138,29 @@ s Yönerge | birinci | ikinci | üçüncü
 
 Her metne `~görsel` eklenebilir (`Elma~🍎`), alt satır için `¶` kullanılır.
 
-### Düzey etiketi ve bağlam
+### Soru türleri: düzey etiketi, bağlam, sözlü soru
 
 ```
 q4 Soru | görsel | Doğru | Yanlış | Yanlış
 b Başlık¶Bağlam metni ya da çizelge satırları
 q2 Soru | | Doğru | Yanlış | Yanlış
+a Sözlü ya da açık uçlu soru | yanıtta aranacak ölçüt | ölçüt | ölçüt
 ```
 
-- `q` harfine bitişik rakam sorunun bilişsel basamağıdır: 1 hatırlama, 2 anlama, 3 uygulama, 4 çözümleme, 5 değerlendirme, 6 yaratma. Ekranda üç küme gösterilir: hatırlama (1), anlama ve uygulama (2-3), üst düzey düşünme (4-6). Yaratma çoktan seçmeliyle ölçülmez; açık uçlu ve sözlü sorulara bırakılır.
-- `b` satırı bir bağlam açar; ardından gelen `q` satırları o bağlamın sorularıdır (soruda görsel alanı boş bırakılır, bağlam metni oraya yerleşir). Bağlam, `q` olmayan ilk satırda kapanır. Bir bağlamın soruları basamak basamak ilerler: bilgiyi bul (2), ilişkiyi kur (4), karar ver (5).
-- Soruları etiketli çıktılarda oyunların üstünde "Soru türü" seçici açılır: Tümü, Hatırlama, Anlama ve uygulama, Üst düzey düşünme, Bağlam temelli. Seçim adresin beşinci parçasıdır (`#/2/hayat/2/HB.2.2.1/b`). Seçim yapılınca yalnızca soru oyunları açılır; bağlam soruları hareketli oyunlara ve süreli yarışmaya girmez; yarışma, seçimdeki sorular 10'a ulaşıyorsa oynanır. Bil Bakalım'da bir bağlamın soruları art arda gelir.
+- `q` harfine bitişik rakam sorunun bilişsel basamağıdır: 1 hatırlama, 2 anlama, 3 uygulama, 4 çözümleme, 5 değerlendirme, 6 yaratma. Ekranda üç küme gösterilir: hatırlama (1), anlama ve uygulama (2-3), üst düzey düşünme (4-6). Etiketleme ölçütü `icerik/deneme.js` başında yazar.
+- `b` satırı bir bağlam açar; ardından gelen `q` ve `a` satırları o bağlamın sorularıdır (soruda görsel alanı boş bırakılır, bağlam metni oraya yerleşir). Bağlam, `q` ya da `a` olmayan ilk satırda ya da boş bir `b` satırında kapanır. Bir bağlamın soruları basamak basamak ilerler: bilgiyi bul (2), ilişkiyi kur (4), karar ver (5).
+- `a` satırı sözlü ve açık uçlu sorudur: yaratma basamağı çoktan seçmeliyle ölçülmediği için öğrenci plan yapar, öneri geliştirir, canlandırır ve kendi cümleleriyle anlatır. Doğru cevap işaretlenmez. Dikey çizgiden sonrakiler öğretmen içindir (yanıtta aranacak ölçütler); seslendirilmez. Bağlamsız `a` satırları bağlamlardan önce yazılır.
+- **Anlat Bakalım** (deneme şablonu) bu sorularla oynanır: soru okunur, 20 saniye düşünme ve sınıfa göre 45-90 saniye anlatma süresi tutulur (1. sınıf 45, 2. sınıf 60, 3. sınıf 75, 4. sınıf 90), ölçütler "Öğretmen için ölçütler" başlığı altında açılır. Cevap puanlanmaz; bitişte kaç sorunun anlatıldığı yazar (hepsi anlatıldıysa üç yıldız).
+- Soruları etiketli çıktılarda oyunların üstünde "Soru türü" seçici açılır: Tümü, Hatırlama, Anlama ve uygulama, Üst düzey düşünme, Bağlam temelli, Sözlü ve açık uçlu. Her çıktıda her tür bulunmak zorunda değildir: çıktıda olmayan ya da oyun açmaya yetmeyen (dörtten az soru) tür seçicide gösterilmez. Seçim adresin beşinci parçasıdır (`#/2/hayat/2/HB.2.2.1/b`; sözlü sorular için `/a`). Seçim yapılınca yalnızca soru oyunları açılır; bağlam soruları hareketli oyunlara ve süreli yarışmaya girmez; yarışma, seçimdeki sorular 10'a ulaşıyorsa oynanır. Bil Bakalım'da bir bağlamın soruları art arda gelir. "Sözlü ve açık uçlu" seçiliyken yalnızca Anlat Bakalım açılır.
 
 ## Deneme modu
 
 Adrese `?deneme` eklenince açılır: `.../kazanim-oyunlari/?deneme#/2/hayat/2/HB.2.2.1`. Öbür ziyaretçiler bu sürümü görmez.
 
-- `icerik/deneme.js` içindeki çıktıların soruları deneme deposundakilerle değişir (`BANK.deneme`); eşleştirme, gruplama ve sıralama aynı kalır.
-- Deneme çıktısında bütün sesler önce `ses/i/deneme.json` dizininde aranır: sorular, seçenekler, bağlam metinleri, kartlar ve arayüz cümleleri yeni sesle okunur (Supertonic 3, M3 sesi, hız 0.9; 44,1 kHz, 64 kb/sn).
+- `icerik/deneme.js` içindeki çıktıların soruları deneme deposundakilerle değişir (`BANK.deneme`), sözlü sorular havuza katılır; eşleştirme, gruplama ve sıralama aynı kalır. Kapsam: 2. sınıf Hayat Bilgisi'nin 23 çıktısı.
+- Anlat Bakalım şablonu ve "Sözlü ve açık uçlu" seçeneği yalnızca deneme modunda görünür.
+- Deneme çıktısında bütün sesler önce `ses/i/deneme.json` dizininde aranır: sorular, seçenekler, bağlam metinleri, sözlü sorular, kartlar ve arayüz cümleleri yeni sesle okunur (Supertonic 3, M3 sesi, hız 0.9; 44,1 kHz, 64 kb/sn). Paketler: `deneme-ui` (arayüz) ve tema başına bir paket (`deneme-hayat-2-1` ... `deneme-hayat-2-6`). Sayfanın altında "Ses yapay zekâ ile üretilmiştir." yazar.
 - Sorunun düzey etiketi deneme modunda sorunun üstünde yazar.
-- Paketi yeniden üretmek: `node tools/ses_topla.js /tmp/ses_deneme.json --deneme`, ardından `CSESI_MODEL=<model klasörü> python3 tools/ses_deneme.py /tmp/ses_deneme.json`.
+- Paketleri yeniden üretmek: `node tools/ses_topla.js /tmp/ses_deneme.json --deneme`, ardından `CSESI_MODEL=<model klasörü> python3 tools/ses_deneme.py /tmp/ses_deneme.json <önbellek>` (iki çekirdekte hızlı yol aracın başında yazar), sonra `node tools/ses_denetle.js /tmp/ses_deneme.json`.
+- Denetim: `node tools/check.js` deneme içeriğini ayrıca özetler (çıktı başına her seçimde soru sayısı ve açılan şablon; olumsuz kök, çizimi olmayan görsel, uzunluk, bağlam kuruluşu).
 - Test: `python3 tools/oyun_testi.py --sorgu deneme --sec b --anahtar HB.2.2.1`.

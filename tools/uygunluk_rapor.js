@@ -4,7 +4,8 @@ const fs = require('fs');
 const load = require('./load.js');
 const files = ['ses.js', 'mufredat.js', 'kayit.js', 'uygunluk.js', 'data.js', 'data-mat.js', 'data-extra.js', 'icerik/eski.js', 'icerik/mat.js', 'icerik/hb.js', 'icerik/fen.js', 'icerik/sosyal.js', 'icerik/ihvd.js', 'icerik/trafik.js', 'icerik/dkab.js', 'icerik/ing.js', 'icerik/tr.js', 'icerik/sanat.js', 'icerik/deneme.js'];
 const X = load(files, ['MUF', 'BANK', 'UYGUN']);
-const IDS = Object.keys(X.UYGUN.RULES);
+// Deneme şablonları (ör. Anlat Bakalım) olağan modda yargılanmaz; rapor olağan modu gösterir.
+const IDS = Object.keys(X.UYGUN.RULES).filter(id => !X.UYGUN.RULES[id].deneme);
 const NAMES = { test: 'Bil Bakalım', kutu: 'Kutuyu Aç', balon: 'Balon Patlat', esle: 'Eşleştir', hafiza: 'Hafıza Kartları', grup: 'Grupla', cark: 'Çarkıfelek', dy: 'Doğru mu Yanlış mı', zirve: 'Zirve Yarışması', yarisma: 'Bilgi Yarışması', bul: 'Eşini Bul', kart: 'Bilgi Kartları', kostebek: 'Köstebek Vur', sirala: 'Sırala', labirent: 'Labirent', meyve: 'Uçan Meyve' };
 const rows = [];
 for (const [cid, cname, gs] of X.MUF.c) for (const [g, us] of gs) {

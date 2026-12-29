@@ -7,7 +7,8 @@ const item = new Map(L.items.map(x => [x.k, x]));
 let eksik = 0, toplam = 0, bozuk = 0;
 const boy = {};
 for (const [area, ks] of Object.entries(L.packs)) {
-  const f = path.join(dir, 'i', area + '.json');
+  // Deneme paketleri (deneme-ui, deneme-<ders>-<sınıf>-<tema>) tek dizini paylaşır: ses/i/deneme.json.
+  const f = path.join(dir, 'i', (/^deneme(-|$)/.test(area) ? 'deneme' : area) + '.json');
   if (!fs.existsSync(f)) { console.log('dizin yok:', area); eksik += ks.length; continue; }
   const j = JSON.parse(fs.readFileSync(f, 'utf8'));
   const keys = j.k ? j.k.split(' ') : [];

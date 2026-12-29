@@ -1,13 +1,14 @@
 // Seslendirilecek bütün metinleri toplar: node tools/ses_topla.js çıktı.json
 // Arayüz cümleleri, oyun tanıtımları ve her öğrenme çıktısının (bütün tohumlarla) soru, seçenek, kart metinleri.
 // Çıktı: { items: [{k, t, l}], packs: {paket: [k, ...]} }. Paket = ders-sınıf-tema; arayüz cümleleri "ui" paketindedir.
-// --deneme: yalnızca deneme çıktıları (icerik/deneme.js) deneme modundaki içerikleriyle ve arayüz cümleleri toplanır; hepsi "deneme"
-// paketine girer (tools/ses_deneme.py bu listeyi yeni sesle seslendirir). Çok satırlı metinlerde satırlar r alanında korunur.
+// --deneme: yalnızca deneme çıktıları (icerik/deneme.js) deneme modundaki içerikleriyle ve arayüz cümleleri toplanır
+// (tools/ses_deneme.py bu listeyi yeni sesle seslendirir). Paketler: arayüz "deneme-ui", içerik "deneme-<ders>-<sınıf>-<tema>".
+// Deneme şablonunun cümleleri app.js içinde dn("...") ile işaretlidir. Çok satırlı metinlerde satırlar r alanında korunur.
 const fs = require('fs');
 const load = require('./load.js');
 const files = ['ses.js', 'mufredat.js', 'kayit.js', 'uygunluk.js', 'data.js', 'data-mat.js', 'data-extra.js', 'icerik/eski.js', 'icerik/mat.js', 'icerik/hb.js', 'icerik/fen.js', 'icerik/sosyal.js', 'icerik/ihvd.js', 'icerik/trafik.js', 'icerik/dkab.js', 'icerik/ing.js', 'icerik/tr.js', 'icerik/sanat.js', 'icerik/deneme.js'];
 const X = load(files, ['MUF', 'BANK', 'UYGUN', 'sesKey', 'sesMetin', 'sesDil']);
-const DENEME = process.argv.includes('--deneme'), UI = DENEME ? 'deneme' : 'ui';
+const DENEME = process.argv.includes('--deneme'), UI = DENEME ? 'deneme-ui' : 'ui';
 const cikis = process.argv.slice(2).filter(a => !a.startsWith('--'))[0] || '/tmp/ses_liste.json';
 if (DENEME) X.BANK.DENEME = true;
 const tx = x => Array.isArray(x) ? String(x[0]) : String(x);
@@ -28,6 +29,7 @@ for (const m of app.matchAll(/\{ id: "[^"]+", name: "([^"]+)", desc: "([^"]+)"/g
 for (const m of app.matchAll(/sayUI\("([^"]+)"\)/g)) add(UI, m[1], 'tr');
 // ui("...") ile işaretlenen cümleler: bir tabloda durup sonradan sayUI ile okunanlar (karakter sırası, kazanan, takım yönergeleri).
 for (const m of app.matchAll(/\bui\("([^"]+)"\)/g)) add(UI, m[1], 'tr');
+if (DENEME) for (const m of app.matchAll(/\bdn\("([^"]+)"\)/g)) add(UI, m[1], 'tr');
 // Soru görselindeki metin: uzun metin "Metni dinle" ile, işlem soruyla birlikte okunur (app.js qeEl ile aynı kural).
 const isText = e => e.length > 24 && /[a-zçğıöşü]{3,}/i.test(e);
 let cikti = 0, bozuk = 0;
@@ -39,7 +41,7 @@ for (const [cid, name, gs] of X.MUF.c) for (const [g, us] of gs) {
     if (!inf.ready) return;
     if (DENEME && !X.BANK.denemeVar(key)) return;
     cikti++;
-    const P = DENEME ? 'deneme' : cid + '-' + g + '-' + (ai + 1);
+    const P = (DENEME ? 'deneme-' : '') + cid + '-' + g + '-' + (ai + 1);
     const isGen = !!X.BANK.raw[key].gen;
     const seeds = isGen ? [...Array(X.BANK.SEEDS).keys()] : [0];
     for (const s of seeds) {
@@ -55,6 +57,8 @@ for (const [cid, name, gs] of X.MUF.c) for (const [g, us] of gs) {
       if (o.pairHint) C(o.pairHint);
       o.groups.forEach(gr => { C(gr.t); gr.i.forEach(i => C(i[0])); gr.c.forEach(c => add(P, 'Yalnızca "' + c[0] + '" olanlara dokun.', 'tr')); });
       o.orders.forEach(or => { C(or.t); or.i.forEach(i => C(tx(i))); });
+      // Sözlü ve açık uçlu sorular: soru ve (varsa) bağlam metni okunur; ölçütler öğretmen içindir, okunmaz.
+      (o.acik || []).forEach(a => { C(a.q); if (a.e && isText(a.e)) C(a.e); });
       // Deneme: yarışma havuzuna aynı temadan girebilecek sorular da aynı sesle okunsun.
       if (DENEME) {
         const kardes = u[1].map(([c]) => seen[c] > 1 ? c + '@' + (ai + 1) : c).filter(k => k !== key && X.BANK.info(k).ready).map(k => ({ code: k, pool: X.BANK.get(k, 0) }));

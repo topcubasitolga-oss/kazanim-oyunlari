@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Bütün oyunları gerçek dokunuşlarla baştan sona oynatan test.
 Kullanım: python3 tools/oyun_testi.py --url http://127.0.0.1:8765/index.html --boyut 768x1024 [--her 1] [--oyun cark,test] [--cikti sonuc.json]
-Deneme modu ve düzey seçimi: --sorgu deneme --sec b --anahtar HB.2.2.1  (sec: 1, 2, 3 ya da b; adresin beşinci parçası)
+Deneme modu ve soru türü seçimi: --sorgu deneme --sec b --anahtar HB.2.2.1  (sec: 1, 2, 3, b ya da a; adresin beşinci parçası)
 Her ders-sınıf için öğrenme çıktıları seçer, her açık oyunu başlatır ve tools/oyun_botu.js ile sonuna kadar oynar.
 Dokunmadan önce öğenin ortasında başka bir öğe var mı (üstü kapalı mı), ekranda mı diye bakar; sayfa hatalarını,
-yatay taşmayı, kesilen yazıları, bitmeyen oyunları raporlar. Zaman 4 kat hızlı akar, ses taklit edilir."""
+yatay taşmayı, kesilen yazıları, bitmeyen oyunları raporlar. Zaman 4 kat hızlı akar, ses taklit edilir.
+Sonunda sesin kaynağını da yazar: istenen paketler, hazır sesi olmayan metinler, deneme modunda olağan paketten gelen ses."""
 import argparse, asyncio, collections, json, os, time
 from playwright.async_api import async_playwright
 
@@ -93,7 +94,7 @@ async def main():
     ap.add_argument("--parca", default="0/1", help="i/n: çıktıların yalnızca bu parçası (paralel koşmak için)")
     ap.add_argument("--anahtar", default="", help="yalnızca bu çıktılar (virgülle; ör. DKAB.4.1.1,T.D.2.3@5)")
     ap.add_argument("--sorgu", default="", help="adrese eklenecek sorgu (ör. deneme)")
-    ap.add_argument("--sec", default="", help="düzey ya da bağlam seçimi: 1, 2, 3, b")
+    ap.add_argument("--sec", default="", help="soru türü seçimi: 1, 2, 3, b (bağlam temelli), a (sözlü ve açık uçlu)")
     a = ap.parse_args()
     W, H = map(int, a.boyut.split("x"))
     async with async_playwright() as p:
@@ -117,9 +118,10 @@ async def main():
             secim = [s for s in secim if s[0] in a.ders.split(",")]
         pi, pn = map(int, a.parca.split("/"))
         secim = secim[pi::pn]
-        oyunlar = a.oyun.split(",") if a.oyun else ["zirve", "yarisma", "test", "kutu", "balon", "esle", "hafiza", "grup", "cark", "dy", "bul", "kart", "kostebek", "sirala", "labirent", "meyve"]
+        oyunlar = a.oyun.split(",") if a.oyun else ["zirve", "yarisma", "test", "kutu", "balon", "esle", "hafiza", "grup", "cark", "dy", "bul", "kart", "kostebek", "sirala", "labirent", "meyve", "anlat"]
         print(f"{len(secim)} çıktı × {len(oyunlar)} oyun, ekran {W}x{H}", flush=True)
         kusur = Kusur(); sonuc = []; n = 0
+        paket = collections.Counter(); cihaz = collections.Counter()
         for ders, g, area, key in secim:
             yol = f"{g}/{ders}/{area}/{key.replace('@', '%40')}" + (f"/{a.sec}" if a.sec else "")
             once = len(hatalar)
@@ -127,6 +129,12 @@ async def main():
                 n += 1
                 try:
                     await oyna(pg, a.url, key, yol, gid, kusur, sonuc, n, a.sorgu)
+                    ses = await pg.evaluate("window.__ses || { paket: {}, cihaz: [] }")
+                    paket.update(ses["paket"].keys())
+                    for t in ses["cihaz"]:
+                        cihaz[t] += 1
+                        if cihaz[t] == 1:
+                            print(f"   hazır ses yok: {key} {gid}: {t!r}", flush=True)
                 except Exception as e:
                     kusur[("test hatası", type(e).__name__, "")].append(f"{key} {gid}: {str(e)[:120]}")
             yeni = hatalar[once:]
@@ -141,6 +149,12 @@ async def main():
     yavas = sorted([s for s in sonuc if s["bitti"]], key=lambda s: -s["sure"])[:5]
     print("\nen uzun süren:", [(s["yer"], s["sure"]) for s in yavas])
     print("tahminle oynanan adım:", sum(s.get("tahmin", 0) for s in sonuc), "bitmeyen:", [s["yer"] for s in sonuc if not s["bitti"]])
+    # Ses: oyunlar sırasında hangi paketlerden ses istendi; hazır sesi bulunmayan (cihaz sesine düşen) metin oldu mu.
+    print("ses paketleri:", ", ".join(sorted(paket)) or "yok")
+    print("hazır sesi olmayan metin:", len(cihaz), list(cihaz)[:8] if cihaz else "")
+    if "deneme" in a.sorgu:
+        olagan = sorted(k for k in paket if not k.startswith("deneme"))
+        print("deneme modunda olağan paketten gelen ses:", olagan or "yok")
     if a.cikti:
         json.dump({"kusur": {" | ".join(k): v for k, v in kusur.items()}, "sonuc": sonuc}, open(a.cikti, "w"), ensure_ascii=False, indent=1)
 

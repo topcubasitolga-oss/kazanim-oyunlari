@@ -1,6 +1,7 @@
 /* Oyun testi için sayfaya eklenen yardımcı (tools/oyun_testi.py kullanır; sitede yüklenmez).
    - Zamanı hızlandırır (setTimeout/setInterval süreleri __HIZ ile çarpılır).
    - Sesi taklit eder: kayıtlar hemen "bitti" sayılır.
+   - Sesin kaynağını sayar (__ses): istenen paketler ve hazır sesi bulunmayan metinler.
    - __bot.next(oyun, anahtar): sıradaki tıklanacak öğeyi [data-bot] ile işaretler ve ne yapılacağını söyler.
    - __bot.hit(): işaretli öğenin ortasına gerçekten dokunulabiliyor mu (üstünde başka öğe var mı) ölçer. */
 (function () {
@@ -11,7 +12,11 @@
   window.setInterval = (fn, ms, ...a) => si(fn, Math.max(4, (ms || 0) * HIZ), ...a);
   HTMLMediaElement.prototype.play = function () { const el = this; st(() => el.dispatchEvent(new Event('ended')), 15); return Promise.resolve(); };
   HTMLMediaElement.prototype.pause = function () {};
-  try { if (window.speechSynthesis) window.speechSynthesis.speak = u => st(() => u.onend && u.onend(), 15); } catch (e) {}
+  // Ses kaynağı sayımı (__ses): hangi paketten ses istendi, hangi metinlerin hazır sesi yoktu (cihaz sesine düşenler).
+  window.__ses = { paket: {}, cihaz: [] };
+  const f0 = window.fetch.bind(window);
+  window.fetch = (u, o) => { const m = /ses\/p\/([^/?]+)\.mp3/.exec(typeof u === 'string' ? u : (u && u.url) || ''); if (m) window.__ses.paket[m[1]] = (window.__ses.paket[m[1]] || 0) + 1; return f0(u, o); };
+  try { if (window.speechSynthesis) window.speechSynthesis.speak = u => { window.__ses.cihaz.push(String(u.text || '').slice(0, 90)); st(() => u.onend && u.onend(), 15); }; } catch (e) {}
 
   // Seçenek ve soru yazısı: sayfadan okunan metinle aynı biçimde (boşluklar teke iner; iki satırlı çokluklar da eşleşsin).
   const T = x => (Array.isArray(x) ? String(x[0]) : String(x)).replace(/\s+/g, ' ').trim();
@@ -97,6 +102,13 @@
       if (S.querySelector('.end')) return { act: 'done', yildiz: (txt(S.querySelector('.bigstars')).match(/★/g) || []).length };
       switch (gid) {
         case 'test': return pickOpt(k, S, '.opt', '.ot');
+        // Anlat Bakalım (deneme): doğru cevap yok; süre düğmesi bir kez denenir, sonra "Anlattım" denir.
+        case 'anlat': {
+          const sd = S.querySelector('.sayac:not(.e1):not(.e2):not(.e3) .sayac-dug');
+          if (sd && !tried.has('anlat-sure')) { tryAdd('anlat-sure'); mark(sd); return { act: 'click' }; }
+          const b = S.querySelector('.anlat-tamam'); if (!b) return { act: 'wait' };
+          mark(b); return { act: 'click' };
+        }
         case 'zirve': case 'yarisma': {
           // Kurulum: oyun biçimi (çıktıya göre tek ya da 2-4 takım) ve karakter seçimi.
           const kur = S.querySelector('.kacsec, .kisisec');

@@ -14,9 +14,12 @@
    Düzey etiketi: q harfinin hemen ardına bilişsel basamağın numarası yazılır (q1 ... q6).
      1 hatırlama, 2 anlama, 3 uygulama, 4 çözümleme, 5 değerlendirme, 6 yaratma
      Ekranda üç küme gösterilir (BANK.kume): 1 hatırlama, 2-3 anlama ve uygulama, 4-6 üst düzey düşünme.
-   Bağlam: "b Başlık¶Metin" satırı bir bağlam açar; ardından gelen q satırları o bağlamın sorularıdır.
+   Bağlam: "b Başlık¶Metin" satırı bir bağlam açar; ardından gelen q ve a satırları o bağlamın sorularıdır.
      Bağlam metni sorunun görsel alanına yerleşir (q.e), soru bağlamın sıra numarasını taşır (q.ctx).
-     Bağlam, q olmayan ilk satırda ya da boş bir b satırında kapanır.
+     Bağlam, q ya da a olmayan ilk satırda ya da boş bir b satırında kapanır.
+   Sözlü ve açık uçlu soru: "a Soru | ölçüt | ölçüt | ölçüt". Doğru cevap işaretlenmez; öğrenci anlatır, süre tutulur.
+     Ölçütler öğretmen içindir: yanıtta aranacaklar. Basamağı yazılmazsa 6 (yaratma) sayılır; a5 gibi de yazılabilir.
+     Havuzda acik dizisinde durur: { q, e, k: [ölçütler], lv, ctx }.
 
    Deneme içeriği (BANK.deneme): aynı yazımla ayrı bir depoda durur ve yalnızca deneme modunda (adreste ?deneme)
    havuza katılır; o çıktının soruları deneme deposundakilerle değişir, eşleştirme, gruplama ve sıralama aynı kalır. */
@@ -37,13 +40,13 @@ const BANK = (function () {
       if (!line || line.startsWith("//")) return;
       const t = line[0];
       // q3 Soru | ... : q harfine bitişik rakam düzey etiketidir.
-      const lv = t === "q" && /^[1-6]\s/.test(line.slice(1)) ? +line[1] : 0;
+      const lv = (t === "q" || t === "a") && /^[1-6]\s/.test(line.slice(1)) ? +line[1] : 0;
       const rest = line.slice(lv ? 2 : 1).trim();
-      if (t !== "q") ctx = null;
+      if (t !== "q" && t !== "a") ctx = null;
       if (t === "#") {
         const m = rest.match(/^(\S+)\s*([ukd])?(?:\s+(.*))?$/);
         cur = S[m[1]] = Object.assign(S[m[1]] || {}, {});
-        ["quiz", "pairs", "groups", "orders"].forEach(k => { cur[k] = cur[k] || []; });
+        ["quiz", "pairs", "groups", "orders", "acik"].forEach(k => { cur[k] = cur[k] || []; });
         if (m[2]) { cur.fit = FITS[m[2]]; if (m[3]) cur.fitNote = m[3]; }
         return;
       }
@@ -55,6 +58,11 @@ const BANK = (function () {
         if (lv) q.lv = lv;
         if (ctx) q.ctx = ctx.n;
         cur.quiz.push(q);
+      }
+      else if (t === "a") {
+        const q = { q: nl(f[0]), e: ctx ? ctx.t : "", k: f.slice(1).filter(Boolean).map(nl), lv: lv || 6 };
+        if (ctx) q.ctx = ctx.n;
+        cur.acik.push(q);
       }
       else if (t === "p") cur.pairs.push([opt(f[0]), opt(f[1])]);
       else if (t === "g") {
@@ -85,6 +93,7 @@ const BANK = (function () {
     // Deneme modunda çıktının soruları deneme deposundakilerle değişir (düzey etiketli ve bağlam temelli sorular).
     const d = api.DENEME ? D[key] : null;
     const o = { quiz: (d && d.quiz.length ? d.quiz : e.quiz || []).slice(), pairs: (e.pairs || []).slice(), groups: (e.groups || []).slice(), orders: (e.orders || []).slice(),
+      acik: ((d && d.acik) || e.acik || []).filter(q => q && q.q),
       pairHint: e.pairHint, fit: e.fit, fitNote: e.fitNote || "", lang: e.lang };
     if (e.gen) {
       let g = null;
@@ -106,9 +115,10 @@ const BANK = (function () {
     if (!o.fit) o.fit = "uygun";
     return o;
   }
-  /* Düzey kümeleri ve bağlam süzgeci. sec: "" hepsi, "1" hatırlama, "2" anlama ve uygulama, "3" üst düzey düşünme, "b" bağlam temelli. */
+  /* Düzey kümeleri ve bağlam süzgeci. sec: "" hepsi, "1" hatırlama, "2" anlama ve uygulama, "3" üst düzey düşünme, "b" bağlam temelli,
+     "a" sözlü ve açık uçlu (çoktan seçmeli soruların hiçbiri uymaz; o seçimde havuzun acik dizisi kullanılır). */
   const kume = lv => lv >= 4 ? 3 : lv >= 2 ? 2 : lv === 1 ? 1 : 0;
-  const uyar = (q, sec) => !sec || (sec === "b" ? !!q.ctx : kume(q.lv) === +sec);
+  const uyar = (q, sec) => !sec || (sec === "b" ? !!q.ctx : sec === "a" ? false : kume(q.lv) === +sec);
   const D = Object.create(null);
   const api = { put, gen, mark, dsl, get, info, raw: M, SEEDS, kume, uyar,
     deneme: src => dsl(src, D), denemeVar: key => !!D[key], denemeler: () => Object.keys(D),

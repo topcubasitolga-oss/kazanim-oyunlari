@@ -255,6 +255,10 @@
     { id: "labirent", name: "Labirent", desc: "Doğru cevaba yürü, hayaletten kaç.", icon: "🌀", needs: "quiz", play: playMaze },
     { id: "meyve", name: "Uçan Meyve", desc: "Doğru cevabı taşıyan meyveyi yakala.", icon: "🍎", needs: "quiz", play: playFruit }
   ];
+  // Deneme şablonu: yalnızca deneme modunda listeye girer (yayına alınınca yukarıdaki listeye taşınır).
+  // dn("...") cümlelerini tools/ses_topla.js --deneme toplar; olağan ses listesine girmezler.
+  const dn = s => s;
+  if (BANK.DENEME) GAMES.push({ id: "anlat", deneme: true, name: "Anlat Bakalım", desc: "Soruyu dinle, düşün, sonra anlat.", tam: dn("Anlat Bakalım. Soruyu dinle, düşün, sonra anlat."), needs: "acik", play: playTell });
   const FIT = { uygun: "Oyuna uygun", kismen: "Kısmen uygun", degil: "Oyuna uygun değil" };
 
   /* ---------- çizimler ---------- */
@@ -275,7 +279,7 @@
   const kisiSrc = (id, sevinc) => "img/k/" + id + (sevinc ? "_z" : "") + ".webp";
   const kisiImg = (id, sevinc, cls) => h("img" + (cls ? "." + cls : ""), { src: kisiSrc(id, sevinc), alt: "", draggable: "false", decoding: "async" });
   const SAHNE_RESMI = { zirve: ["gok", "dag"], yarisma: ["salon", "kursu"], test: ["sinif"], kutu: ["sinif"], dy: ["sinif"], bul: ["sinif"], cark: ["sinif"], balon: ["gok"], meyve: ["gok"],
-    kostebek: ["bahce"], grup: ["bahce"], sirala: ["bahce"], labirent: ["bahce"], esle: ["masa"], hafiza: ["masa"], kart: ["masa"] };
+    kostebek: ["bahce"], grup: ["bahce"], sirala: ["bahce"], labirent: ["bahce"], esle: ["masa"], hafiza: ["masa"], kart: ["masa"], anlat: ["sinif"] };
   const yuklu = new Set();
   function onYukle(list) { list.forEach(u => { if (!yuklu.has(u)) { yuklu.add(u); const im = new Image(); im.decoding = "async"; im.src = u; } }); }
   const MASCOT = '<img alt="" src="' + kisiSrc("tavus") + '">';
@@ -287,7 +291,7 @@
   }
   // Şablon resimleri: kodla modellenmiş 3B nesneler (kaynak/3b/ko3.py), saydam zeminli 8:5 WebP. Zemin tonu burada, sayfada verilir.
   const TON = { zirve: "#FFD0B8", yarisma: "#C2E2F8", test: "#CDD4FF", kutu: "#FBC6D8", balon: "#BDEBDD", esle: "#FCE492", hafiza: "#BCE0F6", grup: "#D3EEB2",
-    cark: "#DCCEFA", dy: "#FFD5AB", bul: "#C2ECC9", kart: "#FCE492", kostebek: "#C2E2F8", sirala: "#D3EEB2", labirent: "#F9C1BF", meyve: "#CDD4FF" };
+    cark: "#DCCEFA", dy: "#FFD5AB", bul: "#C2ECC9", kart: "#FCE492", kostebek: "#C2E2F8", sirala: "#D3EEB2", labirent: "#F9C1BF", meyve: "#CDD4FF", anlat: "#BDEBDD" };
   // yer: resmin sayfadaki genişliği (sizes); tarayıcı 320 ya da 640 piksellik dosyayı buna göre seçer.
   function thumb(id, yer) {
     return h("span.gthumb", { "aria-hidden": "true", style: "--c:" + TON[id] },
@@ -380,7 +384,8 @@
     { id: "1", ad: "Hatırlama", tanim: "Öğrenilen bilgiyi tanıma ve söyleme soruları." },
     { id: "2", ad: "Anlama ve uygulama", tanim: "Nedenini açıklama, sonucunu kestirme ve bilgiyi günlük bir durumda kullanma soruları." },
     { id: "3", ad: "Üst düzey düşünme", tanim: "Karşılaştırma, neden ile sonucu ilişkilendirme ve en uygun çözümü seçme soruları." },
-    { id: "b", ad: "Bağlam temelli", tanim: "Kısa bir metin ya da çizelge verilir, sorular ona bakılarak çözülür. Her bağlamın üç sorusu vardır: bilgiyi bul, ilişkiyi kur, karar ver." }
+    { id: "b", ad: "Bağlam temelli", tanim: "Kısa bir metin ya da çizelge verilir, sorular ona bakılarak çözülür. Her bağlamın üç sorusu vardır: bilgiyi bul, ilişkiyi kur, karar ver." },
+    { id: "a", ad: "Sözlü ve açık uçlu", tanim: "Yaratma basamağı: öğrenci plan yapar, öneri geliştirir ve kendi cümleleriyle anlatır. Doğru cevap işaretlenmez; süre tutulur, öğretmen için ölçütler verilir." }
   ];
   const duzAd = id => (DUZ.find(d => d.id === id) || DUZ[0]).ad;
   function readHash(parts) {
@@ -406,24 +411,32 @@
   let cur = null;
   function outcomeObj(x) {
     if (!cur || cur.key !== x.key || cur.duz !== sel.duz) {
-      const p = BANK.get(x.key) || { quiz: [], pairs: [], groups: [], orders: [], fit: null, fitNote: "" };
+      const p = BANK.get(x.key) || { quiz: [], pairs: [], groups: [], orders: [], acik: [], fit: null, fitNote: "" };
       // Şablonların açık olup olmadığı çıktının bütün tohumlarına bakılarak belirlenir; liste her açılışta aynı kalır.
       const raw = BANK.raw[x.key];
       let pools = raw && raw.gen ? Array.from({ length: BANK.SEEDS }, (_, k) => BANK.get(x.key, k)) : [p];
       // Yarışmalar en az 10 soru ister; havuz yetmezse aynı temadaki öbür hazır çıktıların sorularıyla tamamlanır (uygunluk.js).
       const c = COURSES.find(y => y.id === x.course), cg = c && c.grades.find(y => y.g === x.grade), ar = cg && cg.areas.find(a => a.no === x.area);
       let kardes = (ar ? ar.outs : []).filter(y => y.key !== x.key && BANK.info(y.key).ready).map(y => ({ code: y.code, pool: BANK.get(y.key, 0) }));
-      // Düzey ve bağlam süzgeci: sorular etiketliyse açılır; her seçenekteki soru sayısı süzülmemiş havuzdan sayılır.
-      const say = p.quiz.some(q => q.lv) ? Object.fromEntries(DUZ.map(d => [d.id, p.quiz.filter(q => BANK.uyar(q, d.id)).length])) : null;
+      // Seçim yalnızca soruları süzer: etiket sorulardadır. Yarışma havuzu da yalnızca seçimdeki sorulardan kurulur.
+      const suz = d => o => Object.assign({}, o, { quiz: o.quiz.filter(q => BANK.uyar(q, d)), pairs: [], groups: [], orders: [], pairHint: undefined }, d === "a" ? null : { acik: [] });
+      const yargi = (ps, d, kd) => UYGUN.judge(ps, { course: x.course, grade: x.grade, text: x.text, kardes: kd, secim: d || false, deneme: BANK.DENEME });
+      /* Soru türü seçenekleri: sorular etiketliyse açılır; her seçenekteki soru sayısı süzülmemiş havuzdan sayılır.
+         Bir tür, o seçimde en az bir şablon açılıyorsa sunulur (ör. üç soruluk tek bağlam oyun açmaya yetmez). */
+      let say = null;
+      if (p.quiz.some(q => q.lv) || p.acik.length) {
+        say = {};
+        DUZ.forEach(d => {
+          const n = d.id === "a" ? p.acik.length : p.quiz.filter(q => BANK.uyar(q, d.id)).length + (d.id ? 0 : p.acik.length);
+          if (d.id) { if (!n) return; const j = yargi(pools.map(suz(d.id)), d.id, []); if (!Object.keys(j).some(id => j[id].ok)) return; }
+          say[d.id] = n;
+        });
+        if (Object.keys(say).length < 2) say = null;   // "Tümü"den başka seçenek yoksa seçici açılmaz
+      }
       if (sel.duz && !(say && say[sel.duz])) { sel.duz = ""; writeHash(); }
       const duz = sel.duz, ozet = meta(p);   // başlıktaki özet seçimden etkilenmez: seçenek değişince sayfa oynamasın
-      if (duz) {
-        // Seçim yalnızca soruları süzer: etiket sorulardadır. Yarışma havuzu da yalnızca seçimdeki sorulardan kurulur.
-        const suz = o => Object.assign({}, o, { quiz: o.quiz.filter(q => BANK.uyar(q, duz)), pairs: [], groups: [], orders: [], pairHint: undefined });
-        pools = pools.map(suz); Object.assign(p, suz(p)); kardes = [];
-      }
-      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course, pools, kardes, say, duz, ozet,
-        uy: UYGUN.judge(pools, { course: x.course, grade: x.grade, text: x.text, kardes, secim: !!duz }) });
+      if (duz) { pools = pools.map(suz(duz)); Object.assign(p, suz(duz)(p)); kardes = []; }
+      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course, pools, kardes, say, duz, ozet, uy: yargi(pools, duz, kardes) });
     }
     SES.area(x.course + "-" + x.grade + "-" + x.area);
     // Deneme çıktısında bütün sesler deneme paketinden (yeni ses) gelir.
@@ -431,12 +444,13 @@
     return cur;
   }
   function choose(x) { sel.grade = x.grade; sel.course = x.course; sel.area = x.area; sel.key = x.key; sel.q = ""; sel.duz = ""; cur = null; showHome("games"); }
-  // Düzey ve bağlam seçici: her seçenekte o türden kaç soru olduğu yazar; sorusu olmayan seçenek kapalıdır.
+  // Soru türü seçici: her seçenekte o türden kaç soru olduğu yazar.
   function duzSecici(o) {
     return h("div.duzsec",
       h("h3.altbas", "Soru türü"),
-      h("div.suzgec", { role: "group", "aria-label": "Soruları düzeye ya da bağlama göre seç" }, DUZ.map(d =>
-        h("button.suz" + (d.id === o.duz ? ".on" : ""), { type: "button", "aria-pressed": String(d.id === o.duz), disabled: o.say[d.id] ? null : "",
+      // Çıktıda bulunmayan ya da oyun açmaya yetmeyen soru türü gösterilmez: her çıktıda her tür olmak zorunda değil.
+      h("div.suzgec", { role: "group", "aria-label": "Soru türünü seç" }, DUZ.filter(d => !d.id || o.say[d.id]).map(d =>
+        h("button.suz" + (d.id === o.duz ? ".on" : ""), { type: "button", "aria-pressed": String(d.id === o.duz),
           onclick: () => { sel.duz = d.id; cur = null; showHome("duz"); } }, d.ad, h("span.suz-say", String(o.say[d.id]))))),
       h("p.duz-tanim", (DUZ.find(d => d.id === o.duz) || DUZ[0]).tanim));
   }
@@ -467,6 +481,7 @@
     if (o.pairs.length) parts.push(o.pairs.length + " çift");
     const gc = o.groups.reduce((s, g) => s + g.i.length, 0); if (gc) parts.push(gc + " grup kartı");
     if (o.orders.length) parts.push(o.orders.length + " sıralama");
+    if (o.acik && o.acik.length) parts.push(o.acik.length + " sözlü soru");
     return parts.join(", ");
   }
   const fits = o => GAMES.filter(g => o.uy && o.uy[g.id] && o.uy[g.id].ok);
@@ -598,9 +613,12 @@
     }
 
     // Deneme modu bandı: denenen çıktıya tek dokunuşla gidilir.
-    const denemeBant = BANK.DENEME ? h("p.denemebant", h("span", h("b", "Deneme modu açık."), " Düzey etiketleri, bağlam temelli sorular ve yeni ses bu çıktıda deneniyor:"),
-      BANK.denemeler().map(k => OUTS.find(x => x.key === k)).filter(Boolean).map(x =>
-        h("button.metindug", { type: "button", onclick: () => choose(x) }, x.code + ", " + x.grade + ". sınıf " + x.cname))) : null;
+    // Çok sayıda deneme çıktısı varsa tek tek sayılmaz; ilk çıktıya gidilir, öbürleri aynı dersin temalarından seçilir.
+    const dnOuts = BANK.DENEME ? BANK.denemeler().map(k => OUTS.find(x => x.key === k)).filter(Boolean) : [];
+    const dnDers = [...new Set(dnOuts.map(x => x.grade + ". sınıf " + x.cname))];
+    const denemeBant = dnOuts.length ? h("p.denemebant", h("span", h("b", "Deneme modu açık."), " Soru türleri (düzey, bağlam temelli, sözlü ve açık uçlu) ve yeni ses ",
+        dnOuts.length === 1 ? "bu çıktıda deneniyor:" : dnDers.join(", ") + " dersinin " + dnOuts.length + " çıktısında deneniyor."),
+      h("button.metindug", { type: "button", onclick: () => choose(dnOuts.find(x => x.key === "HB.2.2.1") || dnOuts[0]) }, dnOuts.length === 1 ? dnOuts[0].code + ", " + dnDers[0] : "Örnek çıktıyı aç")) : null;
 
     let gamesBox;
     if (out) {
@@ -613,7 +631,7 @@
           h("div.oyunbol-ek", h("span.kod", out.code), h("span.rozet.d-" + s, ST[s]), playable(s) ? h("span.sayilar", o.ozet) : null)),
         o.fitNote ? h("p.bilginot", o.fitNote) : null,
         BANK.DENEME && BANK.denemeVar(out.key) ? h("p.bilginot.deneme", h("b", "Deneme modu. "),
-          "Bu çıktıda sorular düzeye göre etiketlendi, bağlam temelli sorular eklendi ve seslendirme yeni sesle yapılıyor. Öbür ziyaretçiler bu sürümü görmez.") : null,
+          "Bu çıktıda sorular türlerine göre etiketlendi ve seslendirme yeni sesle yapılıyor. Ses yapay zekâ ile üretilmiştir. Öbür ziyaretçiler bu sürümü görmez.") : null,
         out.sb.length ? h("details.surec", h("summary", "Süreç bileşenleri (" + out.sb.length + ")"), h("ul", out.sb.map(t => h("li", t)))) : null,
         playable(s) && o.say ? duzSecici(o) : null,
         playable(s) ? gamesGrid(o) : h("p.bilginot.yumusak", s === "degil"
@@ -638,7 +656,7 @@
         gamesBox,
         h("footer.altlik",
           h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
-          BANK.DENEME ? h("p", "Deneme modundaki ses: Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı). Sesler bilgisayarla üretilmiştir.") : null,
+          BANK.DENEME ? h("p", "Deneme modundaki ses: Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı). Ses yapay zekâ ile üretilmiştir.") : null,
           h("p", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). Tavus, öbür karakterler ve oyun sahneleri Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Yazı tipi: Lexend (OFL).")))
     );
     // Seçimden sonra sayfa, yeni açılan bölüme kayar; odak oradaki ilk düğmeye geçer.
@@ -758,6 +776,48 @@
     (function next() {
       if (i >= qs.length) return finish(g, o, st.body, score, qs.length);
       askQuestion(st.body, qs[i], ok => { if (ok) score++; st.mark(i, ok); i++; next(); });
+    })();
+  }
+
+  /* ---------- Anlat Bakalım (deneme şablonu) ----------
+     Sözlü ve açık uçlu sorular (yaratma basamağı). Doğru cevap işaretlenmez: soru okunur, önce düşünme sonra anlatma süresi tutulur.
+     Öğretmen için yanıtta aranacak ölçütler açılır kutuda durur. Öğrenci anlatınca "Anlattım" der; geçilen soru sayılmaz. */
+  const DUSUN = 20, ANLAT = { 1: 45, 2: 60, 3: 75, 4: 90 };
+  function playTell(g, o) {
+    const qs = soruSec(o.acik, 3), sure = ANLAT[o.grade] || 60;
+    const st = stage(g, o, qs.length);
+    let i = 0, anlatilan = 0;
+    (function next() {
+      if (i >= qs.length) return finish(g, o, st.body, anlatilan, qs.length, anlatilan === qs.length ? 3 : anlatilan ? 2 : 1,
+        "Anlattığın soru: " + anlatilan + " / " + qs.length, { soz: dn("Tebrikler! Sorularını anlattın."), baslik: anlatilan ? "Anlattın!" : "Bitti" });
+      const q = qs[i];
+      let evre = 0, bitis = 0, tik = 0;   // evre: 0 bekliyor, 1 düşünme, 2 anlatma, 3 süre doldu
+      const ad = h("span.sayac-ad", "Düşünme süresi"), sayi = h("b.sayac-sayi", String(DUSUN)), cubuk = h("i");
+      const dugme = h("button.go.sayac-dug", { type: "button", onclick: () => evreye(evre === 1 ? 2 : 1) }, "Süreyi başlat");
+      const sayac = h("div.sayac", { role: "timer" }, h("div.sayac-ust", ad, sayi), h("div.sayac-cubuk", { "aria-hidden": "true" }, cubuk), dugme);
+      function ciz() {
+        const tum = evre === 1 ? DUSUN : sure, kalan = bitis - Date.now();
+        sayi.textContent = String(Math.max(0, Math.ceil(kalan / 1000)));
+        cubuk.style.width = Math.max(0, Math.min(100, kalan / (tum * 10))) + "%";
+        if (kalan <= 0) evreye(evre + 1);
+      }
+      function evreye(n) {
+        clearInterval(tik); evre = n;
+        sayac.className = "sayac e" + n;
+        if (n === 1) { ad.textContent = "Düşün"; dugme.textContent = "Anlatmaya geç"; bitis = Date.now() + DUSUN * 1000; sayUI(dn("Önce düşün.")); }
+        else if (n === 2) { ad.textContent = "Anlat"; dugme.textContent = "Süreyi yeniden başlat"; bitis = Date.now() + sure * 1000; beep(true); sayUI(dn("Şimdi anlat.")); }
+        else { ad.textContent = "Süre doldu"; sayi.textContent = "0"; cubuk.style.width = "0%"; dugme.textContent = "Süreyi yeniden başlat"; beep(true); sayUI(dn("Süre doldu.")); return; }
+        ciz(); tik = setInterval(ciz, 250); T.push(tik);
+      }
+      const ileri = ok => { clearInterval(tik); if (ok) anlatilan++; st.mark(i, ok); i++; next(); };
+      st.body.replaceChildren(
+        h("div.q" + (q.ctx ? ".baglam" : ""), duzeyEl(q), qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(q.q) }, "🔊 Dinle")),
+        sayac,
+        q.k && q.k.length ? h("details.olcut", h("summary", "Öğretmen için ölçütler (" + q.k.length + ")"), h("ul", q.k.map(t => h("li", t)))) : null,
+        h("div.anlat-dug",
+          h("button.go.anlat-tamam", { type: "button", onclick: () => ileri(true) }, "Anlattım"),
+          h("button.go.alt", { type: "button", onclick: () => ileri(false) }, "Bu soruyu geç")));
+      say(q.q);
     })();
   }
 

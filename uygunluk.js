@@ -13,6 +13,8 @@
    - Dinî kavram ve ifadeler vurma, patlatma, yakalama oyunlarında; millî değerler vurma oyununda kullanılmaz.
    - Bağlam temelli sorular (q.ctx) okuma metinli soru sayılır: hareketli oyunlara ve süreli yarışmaya girmez.
    - Düzey ya da bağlam seçildiğinde (meta.secim) yalnızca soru oyunları açılır; yarışma, seçimdeki sorular 10'a ulaşıyorsa oynanır.
+   - Sözlü ve açık uçlu sorular (havuzda acik) yalnızca Anlat Bakalım'da kullanılır: doğru cevap işaretlenmediği için öbür oyunlara girmez.
+     Anlat Bakalım şimdilik deneme şablonudur; yalnızca meta.deneme verildiğinde değerlendirilir.
    Karar çıktının bütün tohumlarındaki havuzlara göre verilir; böylece şablon listesi her açılışta aynı kalır.
    Oyunlar da yalnızca kurala uyan soruları ve öğeleri kullanır (UYGUN.items). */
 const UYGUN = (function () {
@@ -59,12 +61,16 @@ const UYGUN = (function () {
     kart: { need: "pairs", min: 4 },
     grup: { need: "groups", min: 1 },
     kostebek: { need: "groups", min: 1, list: moleSets, why: "Öğeler uzun ya da işlem gerektiriyor; köstebek üç saniyede kaybolur." },
-    sirala: { need: "orders", min: 1 }
+    sirala: { need: "orders", min: 1 },
+    anlat: { need: "acik", min: 1, deneme: true }
   };
-  const NONE = { quiz: "Bu çıktıda soru yok.", pairs: "Bu çıktıda eşleştirilecek kavram çifti yok.", groups: "Bu çıktıda gruplanacak kavram yok.", orders: "Bu çıktıda doğal bir sıralama yok." };
+  const NONE = { quiz: "Bu çıktıda soru yok.", pairs: "Bu çıktıda eşleştirilecek kavram çifti yok.", groups: "Bu çıktıda gruplanacak kavram yok.", orders: "Bu çıktıda doğal bir sıralama yok.", acik: "Bu çıktıda sözlü ve açık uçlu soru yok." };
   // Düzey ya da bağlam seçiliyken: etiket yalnızca sorularda bulunur.
   const KART = "Düzey ve bağlam seçimi soru oyunlarında geçerlidir. Eşleştirme, gruplama ve sıralama oyunları \"Tümü\" seçiliyken açılır.";
-  const SECIM = { quiz: "Bu seçimde yeterli soru yok.", pairs: KART, groups: KART, orders: KART };
+  const SECIM = { quiz: "Bu seçimde yeterli soru yok.", pairs: KART, groups: KART, orders: KART, acik: "Sözlü ve açık uçlu sorular kendi seçeneğinde ve \"Tümü\" seçiliyken açılır." };
+  // "Sözlü ve açık uçlu" seçiliyken: doğru cevap işaretlenmediği için yalnızca Anlat Bakalım açılır.
+  const SOZLU = "Sözlü ve açık uçlu sorularda doğru cevap işaretlenmez; bu seçimde yalnızca Anlat Bakalım açılır.";
+  const SECIM_A = { quiz: SOZLU, pairs: SOZLU, groups: SOZLU, orders: SOZLU, acik: NONE.acik };
   const SACRED = ["balon", "meyve", "kostebek"];
 
   function items(id, o, grade) {
@@ -115,9 +121,10 @@ const UYGUN = (function () {
   /* pools: aynı çıktının (her tohumdan) havuzları. meta: { course, grade, text, kardes }.
      Dönüş: { <şablon>: { ok, why } } */
   function judge(pools, meta) {
-    const m = meta || {}, out = {}, yok = m.secim ? SECIM : NONE;
+    const m = meta || {}, out = {}, yok = m.secim === "a" ? SECIM_A : m.secim ? SECIM : NONE;
     Object.keys(RULES).forEach(id => {
       const r = RULES[id];
+      if (r.deneme && !m.deneme) return;
       // Saygı kuralları içerikten önce gelir: gerekçe olarak da onlar gösterilir.
       if (m.course === "dkab" && SACRED.includes(id)) { out[id] = { ok: false, why: "Dinî kavram ve ifadeler vurma, patlatma ya da yakalama oyunlarında kullanılmaz." }; return; }
       if (id === "kostebek" && NATIONAL.test(m.text || "")) { out[id] = { ok: false, why: "Millî değerler ve semboller vurma oyununda kullanılmaz." }; return; }
@@ -126,7 +133,7 @@ const UYGUN = (function () {
         // Süre kuralı yüzünden kapanıyorsa (süresiz havuz yeterliyken) gerekçe olarak o kural gösterilir.
         out[id] = tam(havuz(id, pools, m.grade, m.kardes)) ? { ok: true, why: "" }
           : { ok: false, why: r.keep && tam(havuz("zirve", pools, m.grade, m.kardes)) ? r.why
-            : "Yarışma en az " + YARIS + " soru ister; " + (m.secim ? "bu seçimde yeterli soru yok." : "bu çıktıda ve temasında yeterli soru yok.") };
+            : m.secim === "a" ? SOZLU : "Yarışma en az " + YARIS + " soru ister; " + (m.secim ? "bu seçimde yeterli soru yok." : "bu çıktıda ve temasında yeterli soru yok.") };
         return;
       }
       let ok = true, why = "";

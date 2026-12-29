@@ -444,3 +444,38 @@ def k_yarisma():
 
 
 kur('k_yarisma', (0, 0, 1.95), (0, -13.5, 3.4), 64)
+
+
+# ------------------------------------------------------------------ Anlat Bakalım (sözlü ve açık uçlu sorular)
+def konusma_balonu(yer, b, renk, yan=-1, egim=-.10):
+    """Kalın, yuvarlak köşeli konuşma balonu; kuyruğu alt köşeden sarkar (yan: -1 sol, 1 sağ). Kökü döndürür."""
+    e = bos(yer, (egim, 0, 0)); bx, by, bz = b
+    kutu((0, 0, 0), b, R_(renk), min(bx, bz) * .44).parent = e
+    kutu((yan * bx * .50, 0, -bz * 1.02), (bz * .27, by * .9, bz * .27), R_(renk), .08, (0, pi / 4 + yan * .30, 0)).parent = e
+    return e
+
+
+def kum_saati(x, y, b=1.0):
+    """Kum saati: iki lacivert tabla, üstte krem, altta kumla dolu sarı hazne, boyunda ince kum akışı; üç ince direk."""
+    LC = R_('lacivert'); KREM = kil('fffdf6', 'f1ead8'); KUM = kil('ffc93d', 'f0b526')
+    for z in (0, 1.52 * b): torna([(.02, 0), (.52 * b, 0), (.56 * b, .06 * b), (.52 * b, .14 * b), (.02, .14 * b)], (x, y, z), LC, 0, 0, 1, 48)
+    torna([(.02, .14 * b), (.40 * b, .14 * b), (.43 * b, .36 * b), (.30 * b, .58 * b), (.09 * b, .80 * b), (.02, .82 * b)], (x, y, 0), KUM, 0, 0, 1, 48)       # alt hazne: kum doldu
+    torna([(.02, .86 * b), (.09 * b, .86 * b), (.30 * b, 1.08 * b), (.43 * b, 1.30 * b), (.40 * b, 1.52 * b), (.02, 1.52 * b)], (x, y, 0), KREM, 0, 0, 1, 48)    # üst hazne
+    boru([(x, y, .78 * b), (x, y, .90 * b)], .05 * b, KUM)                                                                                   # boyundan akan kum
+    for a in (pi / 2, pi * 7 / 6, pi * 11 / 6):
+        px, py = x + .48 * b * cos(a), y + .48 * b * sin(a)
+        boru([(px, py, .10 * b), (px, py, 1.56 * b)], .035 * b, LC)
+
+
+def k_anlat():
+    zemin()
+    W = kil('ffffff')
+    e = konusma_balonu((-.55, .55, 2.78), (1.92, .22, 1.12), 'mercan', -1)
+    for x in (-.92, 0, .92): kure((x, -.27, 0), (.24, .15, .24), W, e)                                                                       # üç iri nokta: konuşuyor
+    k = konusma_balonu((1.62, -.10, 1.12), (1.18, .20, .70), 'mavi', 1, -.06)
+    for z, x0, x1 in ((.20, -.66, .66), (-.20, -.66, .22)): boru([(x0, -.24, z), (x1, -.24, z)], .085, W, k)                                # iki satır: cevabı
+    kum_saati(-2.38, -.45, 1.12)
+    pirilti([(2.55, .5, 2.75, .10), (2.05, .5, 3.45, .07), (-2.75, .5, 3.35, .08)])
+
+
+kur('k_anlat', (0, 0, 1.98), (0, -13.5, 3.5), 60)

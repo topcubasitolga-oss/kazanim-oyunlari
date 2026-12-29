@@ -694,7 +694,7 @@ img.emo { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: 
    Oyun arka planları, dağ, kürsü ve karakterler Blender'da kodla modellenip çizildi (img/s, img/k; kaynak: kaynak/3b).
    Zirve Yarışması: solda soru ve jokerler, sağda dağa tırmanan karakter (dar ekranda yatay basamak şeridi).
    Bilgi Yarışması: sahnede süreli soru, üstte oyuncu rozetleri, sonda kürsü. */
-.scene.test, .scene.kutu, .scene.dy, .scene.bul, .scene.cark { background: #F3D8A4 url("img/s/sinif.webp") center / cover no-repeat; }
+.scene.test, .scene.kutu, .scene.dy, .scene.bul, .scene.cark, .scene.anlat { background: #F3D8A4 url("img/s/sinif.webp") center / cover no-repeat; }
 .scene.balon, .scene.meyve, .scene.zirve { background: #8CC3EC url("img/s/gok.webp") center bottom / cover no-repeat; }
 .scene.kostebek, .scene.grup, .scene.sirala, .scene.labirent { background: #62BE50 url("img/s/bahce.webp") center / cover no-repeat; }
 .scene.esle, .scene.hafiza, .scene.kart { background: #F5DCA5 url("img/s/masa.webp") center / cover no-repeat; }
@@ -728,6 +728,28 @@ img.emo { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: 
 .qduzey.k2::before { background: var(--s1); }
 .qduzey.k3::before { background: var(--s3); }
 .qduzey b { font-weight: 700; color: var(--ink); }
+/* Anlat Bakalım (deneme şablonu): sözlü ve açık uçlu soru, süre sayacı, öğretmen için ölçütler */
+.stage.anlat { gap: 14px; }
+.sayac, .olcut { align-self: center; width: 100%; max-width: 560px; border-radius: 18px; background: #fff; box-shadow: var(--shadow); }
+.sayac { display: grid; gap: 10px; padding: 14px 18px 16px; }
+.sayac-ust { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sayac-ad { font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--ink); }
+.sayac-sayi { font-family: var(--display); font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.sayac-sayi::after { content: " sn"; font-size: 16px; font-weight: 500; color: var(--muted); }
+.sayac-cubuk { height: 10px; border-radius: 999px; background: var(--soluk-zemin); overflow: hidden; }
+.sayac-cubuk i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--s4); transition: width .25s linear; }
+.sayac.e2 .sayac-cubuk i { background: var(--zumrut); }
+.sayac.e3 .sayac-sayi { color: var(--muted); }
+.sayac .sayac-dug { justify-self: center; border: 1.5px solid var(--cizgi); background: var(--sis); color: var(--ink); }
+.olcut { padding: 2px 18px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.olcut summary { display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 600; cursor: pointer; list-style: none; }
+.olcut summary::-webkit-details-marker { display: none; }
+.olcut summary::before { content: ""; flex: none; width: 0; height: 0; border-left: 7px solid currentColor; border-block: 5px solid transparent; transition: rotate var(--bas) var(--yum); }
+.olcut[open] > summary::before { rotate: 90deg; }
+.olcut ul { margin: 0 0 14px; padding-left: 1.3em; }
+.olcut li + li { margin-top: 4px; }
+.anlat-dug { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.anlat-dug .anlat-tamam { background: var(--zumrut); }
 /* bağlam temelli soru: geniş ekranda metin solda, soru sağda durur; seçenekler alçalır ki metin, soru ve seçenekler birlikte görünsün */
 .q.baglam .qe.text { margin: 0; }
 .opts.baglam .opt { min-height: 76px; justify-items: start; padding: 10px 62px 10px 18px; }
@@ -903,7 +925,7 @@ img.emo { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .figur, .sfigur, .kisi, .kac, .joker, .yopts .opt::before, .ysayac .timer i { transition: none; }
+  .figur, .sfigur, .kisi, .kac, .joker, .yopts .opt::before, .ysayac .timer i, .sayac-cubuk i, .olcut summary::before { transition: none; }
   .figur.zipla, .kf.y1 img, .ybant img, .optw.ipucu::after, .yarti, .yopts .optw:nth-child(n) .opt.sec, .yopts .optw:nth-child(n) .opt.bad { animation: none; }
 }
 
