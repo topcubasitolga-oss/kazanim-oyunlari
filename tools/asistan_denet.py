@@ -69,4 +69,37 @@ with sync_playwright() as pw:
     dogru(p.locator(".asistan").count() == 0, "soru değişince pencere kapanır")
     dogru(not js, "sayfa hatası yok: " + " | ".join(js[:2]))
     b.close()
+# İkinci sahne: site (Claude yeteneği yok). Sunucu ucu taklit edilir: önce "anahtar yok", sonra yanıt. Kısayol düğmesi de burada denenir.
+with sync_playwright() as pw:
+    b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780})
+    c.add_init_script("try { localStorage.setItem('ko-tanitim', '1') } catch (e) {}")
+    p = c.new_page(); js = []; gelen = []
+    p.on("pageerror", lambda e: js.append(str(e)[:200]))
+    CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey, x-client-info", "access-control-allow-methods": "POST, OPTIONS"}
+    def uc(route):
+        r = route.request
+        if r.method == "OPTIONS": return route.fulfill(status=204, headers=CORS)
+        gelen.append({"apikey": r.headers.get("apikey", ""), "govde": r.post_data_json})
+        if len(gelen) == 1: return route.fulfill(status=503, headers=CORS, content_type="application/json", body=json.dumps({"hata": "anahtar yok"}))
+        route.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"yanit": "Sence bu soruda bizden ne isteniyor?"}, ensure_ascii=False))
+    p.route("**/functions/v1/tavus-asistan", uc)
+    p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)
+    dogru(p.get_by_role("button", name="Asistanı dene").count() >= 1, "site: ana sayfada Asistanı dene düğmesi var")
+    p.get_by_role("button", name="Asistanı dene").first.click(); p.wait_for_timeout(1500)
+    dogru(p.locator(".q h2").count() == 1 and p.locator(".asistan").count() == 1, "site: düğme bir soruyu açar, pencere kendiliğinden gelir")
+    p.get_by_role("button", name="Anladım, aç").click(); p.wait_for_timeout(200)
+    p.locator(".asistan-hazir .suz", has_text="Bir ipucu ver").click(); p.wait_for_timeout(600)
+    dogru("anahtarı henüz girilmedi" in p.locator(".msj.tavus").last.inner_text(), "site: anahtar girilmemişse bunu söyler")
+    p.fill(".asistan-form .girdi", "Nereden başlamalıyım?"); p.locator(".asistan-form .go").click(); p.wait_for_timeout(600)
+    dogru("ne isteniyor" in p.locator(".msj.tavus").last.inner_text(), "site: sunucu yanıt verince pencerede görünür")
+    g = gelen[-1] if gelen else {"apikey": "", "govde": {}}
+    dogru(len(gelen) == 2 and g["apikey"].startswith("sb_publishable_") and g["govde"]["baglam"]["dogru"] in g["govde"]["baglam"]["secenekler"] and g["govde"]["mesajlar"][-1]["metin"] == "Nereden başlamalıyım?", "site: uca herkese açık anahtar, soru bilgisi ve konuşma gider")
+    dogru(p.locator(".asistan-mik").count() == 0 and p.locator(".asistan-alt .suz").count() == 0, "site: mikrofon ve sesli okuma yok (cihazın sesi kullanılmaz)")
+    if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_site_{gen}.png")
+    dogru(not js, "site: sayfa hatası yok: " + " | ".join(js[:2]))
+    # deneme kapalıyken hiçbir şey yok, uca istek gitmez
+    once = len(gelen); p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(800)
+    p.locator("#games .oyunkart.test").click(); p.get_by_role("button", name="Başla").click(); p.wait_for_timeout(900)
+    dogru(p.locator(".tavusla").count() == 0 and p.get_by_role("button", name="Asistanı dene").count() == 0 and len(gelen) == once, "deneme kapalıyken asistan görünmez, uca istek gitmez")
+    b.close()
 print("asistan (" + str(gen) + " px): " + (str(len(hat)) + " hata" if hat else "sorun yok"))

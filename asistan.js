@@ -4,8 +4,9 @@
    Taşıyıcı (yanıtı kimin ürettiği):
    1 Claude'daki kopyada sayfanın kendi yetenekleri: "sample" (Claude'a sorar), "tts" (yanıtı doğal sesle okur), "dictation" (konuşmayı yazıya çevirir).
      Anahtar gerekmez; sayfayı açan kişinin Claude hesabıyla çalışır. Deneme için kullanılan yol budur.
-   2 Sitede: ADRES ile verilen sunucu ucu (kaynak/asistan/index.ts). Uç, Anthropic'in Messages API'sine Haiku modeliyle sorar.
-     API anahtarı yalnızca o sunucuda durur. Buraya, siteye ya da depoya anahtar YAZILMAZ: sitenin dosyalarını herkes okur.
+   2 Sitede: ADRES ile verilen sunucu ucu (kaynak/asistan/index.ts; Supabase'de "tavus-asistan"). Uç, Anthropic'in Messages API'sine Haiku modeliyle sorar.
+     Anthropic API anahtarı yalnızca o sunucuda durur. Buraya, siteye ya da depoya YAZILMAZ: sitenin dosyalarını herkes okur.
+     ACIK_ANAHTAR başka bir şeydir: Supabase'in herkese açık (publishable) anahtarıdır, tarayıcıda durmak için vardır, gizli değildir.
    3 İkisi de yoksa asistan görünmez.
 
    Korumalar (çocuklarla konuşan bir yapay zekâ için):
@@ -18,11 +19,12 @@
    (https://support.claude.com/en/articles/9307344). Ayrıntı README'de. */
 const ASISTAN = (function () {
   "use strict";
-  const ADRES = "";                    // sunucu ucunun adresi; boşken sitede kapalı
+  const ADRES = "https://cdufgocftfwtafpbohjd.supabase.co/functions/v1/tavus-asistan";   // sunucu ucu; boş bırakılırsa sitede kapalı
+  const ACIK_ANAHTAR = "sb_publishable_6Gg_tgwWTH93k9p1k1xaRg_gxVJer5j";                    // Supabase'in herkese açık anahtarı (gizli değil)
   const MODEL = "claude-haiku-5-5";    // kullanıcının seçtiği model; Claude'daki kopyada kullanılamazsa sayfanın varsayılanına düşülür
   const EN_COK_MESAJ = 8, EN_UZUN = 240;
   const HAZIR_IPUCU = "Seçenekleri tek tek düşün: hangisi soruya hiç uymuyor? Onu ele, kalanlara yeniden bak.";
-  let tasiyici = null, ses = null, dikte = null, basladi = false;
+  let tasiyici = null, ses = null, dikte = null, basladi = false, durumu = "yok";   // durumu: yok | bekliyor | acik
   const dinleyen = [];
 
   /* Asistanın kuralları. b: { sinif, ders, cikti, soru, secenekler: [..], dogru, metin } */
@@ -69,16 +71,22 @@ const ASISTAN = (function () {
   function hazirla() {
     if (basladi) return;
     basladi = true;
-    const duyur = t => { tasiyici = t; dinleyen.splice(0).forEach(f => { try { f(); } catch (e) {} }); };
+    const duyur = t => { tasiyici = t; durumu = "acik"; dinleyen.splice(0).forEach(f => { try { f(); } catch (e) {} }); };
     const c = typeof window !== "undefined" ? window.claude : null;
     if (c && typeof c.use === "function") {
+      durumu = "bekliyor";
       // Model, kullanıcının seçtiği Haiku'dur; sayfada kullanılamıyorsa yetenek kendiliğinden modelTier'a (varsayılan) düşer.
-      Promise.resolve(c.use("sample")).then(s => { if (s) duyur({ tur: "claude", sor: (b, m, onText, signal) => s(sayfaMesaj(b, m), { onText, signal, cache: false, model: MODEL, modelTier: "default" }).then(r => r.text) }); }).catch(() => {});
+      Promise.resolve(c.use("sample")).then(s => { if (s) duyur({ tur: "claude", sor: (b, m, onText, signal) => s(sayfaMesaj(b, m), { onText, signal, cache: false, model: MODEL, modelTier: "default" }).then(r => r.text) }); else durumu = "yok"; }).catch(() => { durumu = "yok"; });
       Promise.resolve(c.use("tts")).then(t => { ses = t || null; }).catch(() => {});
       Promise.resolve(c.use("dictation")).then(d => { dikte = d || null; }).catch(() => {});
     } else if (ADRES) {
-      duyur({ tur: "sunucu", sor: (b, m, onText, signal) => fetch(ADRES, { method: "POST", headers: { "content-type": "application/json" }, signal, body: JSON.stringify({ baglam: b, mesajlar: m }) })
-        .then(r => r.ok ? r.json() : Promise.reject(new Error("sunucu " + r.status))).then(j => j.yanit) });
+      // Hata kodları: anahtar_yok (sunucuya Anthropic anahtarı girilmemiş), rate_limited (çok sık), sunucu (öbürleri; durum: modelin ya da ucun durum kodu).
+      duyur({ tur: "sunucu", sor: (b, m, onText, signal) => fetch(ADRES, { method: "POST", headers: { "content-type": "application/json", apikey: ACIK_ANAHTAR }, signal, body: JSON.stringify({ baglam: b, mesajlar: m }) })
+        .then(async r => {
+          let j = {}; try { j = await r.json(); } catch (e) {}
+          if (!r.ok) throw { code: r.status === 429 ? "rate_limited" : r.status === 503 ? "anahtar_yok" : "sunucu", durum: j.durum || r.status };
+          return j.yanit;
+        }) });
     }
   }
   // Sayfanın "sample" yeteneği kural alanı tanımaz ve önceki çağrıyı hatırlamaz: kurallar her çağrıda ilk mesajın başına eklenir.
@@ -89,7 +97,7 @@ const ASISTAN = (function () {
   async function sor(b, mesajlar, onText, signal) {
     if (!tasiyici) throw new Error("asistan kapalı");
     try { return await sorIc(b, mesajlar, onText, signal); }
-    catch (e) { if (e && e.code === "not_granted") tasiyici = null; throw e; }   // izin verilmedi: asistan bu oturumda kapanır
+    catch (e) { if (e && e.code === "not_granted") { tasiyici = null; durumu = "yok"; } throw e; }   // izin verilmedi: asistan bu oturumda kapanır
   }
   async function sorIc(b, mesajlar, onText, signal) {
     const benim = mesajlar.filter(x => x.rol === "ben").map(x => x.metin);
@@ -110,6 +118,6 @@ const ASISTAN = (function () {
   function sus() { try { if (ses) ses.stop(); } catch (e) {} }
 
   return { EN_COK_MESAJ, EN_UZUN, MODEL, kural, temizle, eleVeriyor, hazirla, sor, oku, sus,
-    acik: () => !!tasiyici, tur: () => tasiyici ? tasiyici.tur : "", sesVar: () => !!ses, dikte: () => dikte,
+    acik: () => !!tasiyici, durum: () => durumu, tur: () => tasiyici ? tasiyici.tur : "", sesVar: () => !!ses, dikte: () => dikte,
     hazirOlunca: f => { if (tasiyici) f(); else dinleyen.push(f); } };
 })();

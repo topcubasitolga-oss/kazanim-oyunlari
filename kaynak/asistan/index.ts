@@ -1,6 +1,7 @@
 // @ts-nocheck
 /* Tavus'la düşün: sunucu ucu. Supabase Edge Function olarak (ya da Deno çalıştıran başka bir sunucuda) yayına alınır.
-   HAZIR, YAYINA ALINMADI. Site bu uca asistan.js içindeki ADRES ile bağlanır; ADRES boşken sitede asistan kapalıdır.
+   Site bu uca asistan.js içindeki ADRES ile bağlanır; ADRES boşken sitede asistan kapalıdır.
+   Yayın: Supabase "blok-atolyesi" projesinde "tavus-asistan" adıyla (30 Aralık 2026). ANTHROPIC_API_KEY girilene kadar 503 döner.
 
    Ne yapar: siteden gelen soru bilgisini ve konuşmayı alır, asistanın kurallarını KENDİSİ ekler (siteden gelen kural kabul edilmez),
    Anthropic'in Messages API'sine sorar, yanıtı doğru cevabı ele veriyor mu diye denetler ve { yanit } olarak döner.
@@ -12,14 +13,17 @@
      ASISTAN_MODEL      varsayılan claude-haiku-5-5
      ANTHROPIC_SURUM    anthropic-version başlığı; varsayılan aşağıda. Güncel değer: https://platform.claude.com/docs/en/api/messages/create
      IZINLI_KAYNAK      virgülle ayrılmış site adresleri; varsayılan https://topcubasitolga-oss.github.io
-   Sınırlar: bir adresten dakikada DAKIKADA istek; soru başına EN_COK_MESAJ öğrenci mesajı; mesaj EN_UZUN karakter; yanıt 160 belirteç.
+     GUNLUK_SINIR       bir günde yanıtlanacak en çok istek; varsayılan 3000
+   Sınırlar: bir adresten dakikada DAKIKADA istek; günde GUNLUK istek; soru başına EN_COK_MESAJ öğrenci mesajı; mesaj EN_UZUN karakter; yanıt 160 belirteç.
+   GET isteği durum bildirir: { hazir: anahtar girilmiş mi, model }. Gizli bir şey söylemez.
    Bu sayaçlar sunucu yeniden başlayınca sıfırlanır: asıl harcama sınırını Anthropic Console'dan koy.
    Kurallar (kural) ve cevap denetimi (eleVeriyor) asistan.js ile aynıdır; tools/asistan_testi.js ikisini karşılaştırır. */
 const ortam = ad => (typeof Deno !== "undefined" && Deno.env.get(ad)) || "";
 const MODEL = ortam("ASISTAN_MODEL") || "claude-haiku-5-5";
 const SURUM = ortam("ANTHROPIC_SURUM") || "2026-10-21";
 const IZINLI = (ortam("IZINLI_KAYNAK") || "https://topcubasitolga-oss.github.io").split(",").map(s => s.trim()).filter(Boolean);
-const EN_COK_MESAJ = 8, EN_UZUN = 240, DAKIKADA = 120;
+const EN_COK_MESAJ = 8, EN_UZUN = 240, DAKIKADA = 120, GUNLUK = Number(ortam("GUNLUK_SINIR")) || 3000;
+let gun = "", gunSay = 0;   // günlük sayaç (sunucu yeniden başlayınca sıfırlanır)
 const HAZIR_IPUCU = "Seçenekleri tek tek düşün: hangisi soruya hiç uymuyor? Onu ele, kalanlara yeniden bak.";
 const sayac = new Map();   // adres -> son bir dakikadaki istek zamanları
 
@@ -89,13 +93,14 @@ async function modeleSor(b, mesajlar) {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
     headers: { "x-api-key": ortam("ANTHROPIC_API_KEY"), "anthropic-version": SURUM, "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 160, system: kural(b), messages: mesajlar }) });
-  if (!r.ok) { console.error("asistan: model " + r.status); throw new Error("model"); }   // yalnızca durum kodu yazılır
+  if (!r.ok) { console.error("asistan: model " + r.status); const e = new Error("model"); e.durum = r.status; throw e; }   // yalnızca durum kodu yazılır
   const j = await r.json();
   return duz((j.content || []).filter(x => x && x.type === "text").map(x => x.text).join(" "));
 }
 async function isle(req) {
   const kaynak = req.headers.get("origin") || "", izinli = IZINLI.includes(kaynak) ? kaynak : "";
   if (req.method === "OPTIONS") return izinli ? yanit(204, {}, izinli) : yanit(403, { hata: "kaynak" });
+  if (req.method === "GET") return yanit(200, { hazir: !!ortam("ANTHROPIC_API_KEY"), model: MODEL }, izinli);
   if (!izinli) return yanit(403, { hata: "kaynak" });
   if (req.method !== "POST") return yanit(405, { hata: "yöntem" }, izinli);
   if (!ortam("ANTHROPIC_API_KEY")) return yanit(503, { hata: "anahtar yok" }, izinli);
@@ -104,6 +109,9 @@ async function isle(req) {
   if (son.length >= DAKIKADA) return yanit(429, { hata: "çok sık" }, izinli);
   son.push(simdi); sayac.set(adres, son);
   if (sayac.size > 5000) sayac.clear();
+  const bugun = new Date().toISOString().slice(0, 10);
+  if (bugun !== gun) { gun = bugun; gunSay = 0; }
+  if (++gunSay > GUNLUK) return yanit(429, { hata: "günlük sınır" }, izinli);
   let govde = null;
   try { const ham = await req.text(); if (ham.length <= 20000) govde = JSON.parse(ham); } catch (e) {}
   const b = baglamAl(govde && govde.baglam), mesajlar = mesajAl(govde && govde.mesajlar);
@@ -116,6 +124,6 @@ async function isle(req) {
       if (!y || eleVeriyor(y, b.dogru, benim)) y = HAZIR_IPUCU;
     }
     return yanit(200, { yanit: y }, izinli);
-  } catch (e) { return yanit(502, { hata: "model" }, izinli); }
+  } catch (e) { return yanit(502, { hata: "model", durum: (e && e.durum) || 0 }, izinli); }
 }
 if (typeof Deno !== "undefined") Deno.serve(isle);

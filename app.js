@@ -674,6 +674,9 @@
       dar ? SE.darKapak() : kapak,
       h("main.ev" + (dar ? ".panel" : ""),
         SE && !dar ? SE.evBandi() : null,
+        YENI_EV && !dar && typeof ASISTAN !== "undefined" && !(typeof SINIF !== "undefined" && SINIF.oturum()) ? h("section.ogrbant.giris-bant", { "aria-label": "Yapay zekâ asistanı" },
+          h("p.ogrbant-yazi", h("b", "Tavus'la düşün deneniyor. "), "Yapay zekâ asistanı cevabı söylemez; ipucu ve sorularla öğrencinin kendisinin bulmasını sağlar."),
+          h("div.ogrbant-dug", h("button.go", { type: "button", onclick: asistanDene }, "Asistanı dene"))) : null,
         dar ? null : denemeBant,
         dar ? null : results,
         dar ? null : h("section.dersbolum", { id: "dersler", "aria-labelledby": "dersler-h" },
@@ -719,7 +722,8 @@
             h("h1", "Her öğrenme çıktısına hazır oyun"),
             h("p.giris", "Kazanım Oyunları, ilkokul 1-4. sınıf derslerini oyunla tekrar ettirir. Sınıfı, dersi ve öğrenme çıktısını seçersin; sorular hazırdır, oyun hemen başlar."),
             h("div.tanitim-dug", h("button.go.big", { type: "button", onclick: basla }, simge("oynat"), "Hemen başla"),
-              SE ? h("button.go.alt", { type: "button", onclick: () => SE.ogretmen() }, "Sınıf modunu dene") : null)),
+              SE ? h("button.go.alt", { type: "button", onclick: () => SE.ogretmen() }, "Sınıf modunu dene") : null,
+              typeof ASISTAN !== "undefined" ? h("button.go.alt", { type: "button", onclick: asistanDene }, "Asistanı dene") : null)),
           h("div.tanitim-resim", { "aria-hidden": "true" }, h("img", { src: "img/t/tanitim.webp", srcset: "img/t/tanitim-720.webp 720w, img/t/tanitim.webp 1200w", sizes: "(max-width: 920px) 92vw, 720px", alt: "", width: "1200", height: "900", decoding: "async", fetchpriority: "high" }))))),
       h("main.ev.tanitim-ev",
         h("section.tsayilar", { "aria-label": "Sitede neler var" },
@@ -748,11 +752,12 @@
             h("li", h("b", "Kendi yolculuğu: "), "öğrenci başkasıyla değil, kendi geçen haftasıyla yarışır; rozet kazanır."),
             h("li", h("b", "Sıralama: "), "puana göre sınıf sıralaması vardır; öğretmen isterse kapatır.")),
           SE ? h("button.go.alt", { type: "button", onclick: () => SE.ogretmen() }, "Sınıf modunu dene") : null),
-        h("section", h("div.bolbas", h("div", h("h2", "Tavus'la düşün"), h("p", "Yapay zekâ asistanı. Deneme aşamasında; şimdilik yalnızca sitenin Claude'daki kopyasında açılır."))),
+        h("section", h("div.bolbas", h("div", h("h2", "Tavus'la düşün"), h("p", "Yapay zekâ asistanı, deneme aşamasında. Bil Bakalım, Kutuyu Aç ve Çarkıfelek'te sorunun altında açılır."))),
           h("ul.tliste",
             h("li", h("b", "Cevabı söylemez: "), "ipucu ve sorularla öğrencinin doğru cevabı kendisinin bulmasını sağlar."),
             h("li", h("b", "Yazarak ya da konuşarak: "), "öğrenci takıldığı yeri yazar ya da söyler; yanıt istenirse sesli okunur."),
-            h("li", h("b", "Sınırları belli: "), "yalnızca ekrandaki soruyu konuşur, kişisel bilgi istemez, konuşmayı saklamaz."))),
+            h("li", h("b", "Sınırları belli: "), "yalnızca ekrandaki soruyu konuşur, kişisel bilgi istemez, konuşmayı saklamaz.")),
+          typeof ASISTAN !== "undefined" ? h("button.go.alt", { type: "button", onclick: asistanDene }, "Asistanı dene") : null),
         h("section.tson", h("h2", "Hazırsan başlayalım"), h("button.go.big", { type: "button", onclick: basla }, simge("oynat"), "Hemen başla")),
         h("footer.altlik", h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Çizimler Blender ile kodla modellenmiş 3B sahnelerdir."))));
     window.scrollTo(0, 0);
@@ -839,7 +844,7 @@
      Sakin soru ekranlarında (Bil Bakalım, Kutuyu Aç, Çarkıfelek) sorunun altında bir düğme açar; süreli yarışmalarda ve hareketli oyunlarda yoktur.
      Kurallar, taşıyıcı ve korumalar asistan.js içindedir. Konuşma yalnızca bu pencerede durur; pencere kapanınca silinir, hiçbir yere yazılmaz.
      Asistanı kullanmak puanı değiştirmez: sayılan yine öğrencinin ilk denemesidir. */
-  let asistanEl = null;
+  let asistanEl = null, asistanOto = false;   // asistanOto: sıradaki soruda pencere kendiliğinden açılsın (Asistanı dene)
   function asistanKapat() { if (asistanEl) { if (asistanEl.birak) asistanEl.birak(); asistanEl.remove(); asistanEl = null; ASISTAN.sus(); } }
   function asistanDugme(q) {
     if (!YENI_EV || typeof ASISTAN === "undefined" || !q.o) return null;
@@ -847,6 +852,31 @@
     // Taşıyıcı sonradan da hazır olabilir (Claude'daki kopyada yetenek geç gelir); düğme o zaman belirir.
     ASISTAN.hazirOlunca(() => yer.replaceChildren(h("button.tavusla", { type: "button", onclick: () => asistanAc(q) }, h("img", { src: "img/t/yuz.webp", alt: "", width: "48", height: "48" }), "Tavus'la düşün")));
     return yer;
+  }
+  // Kısa bilgi penceresi: asistan açılamıyorsa nedenini söyler.
+  function asistanBilgi(metin) {
+    asistanKapat();
+    const kutu = h("div.asistan", { role: "dialog", "aria-label": "Tavus'la düşün" },
+      h("div.asistan-bas", h("img", { src: "img/t/yuz.webp", alt: "", width: "48", height: "48" }), h("div", h("b", "Tavus'la düşün"), h("small", "Yapay zekâ asistanı")),
+        h("button.asistan-kapat", { type: "button", "aria-label": "Kapat", onclick: asistanKapat }, simge("kapat"))),
+      h("div.asistan-govde", h("div.asistan-bilgi", h("p", metin), h("button.go", { type: "button", onclick: asistanKapat }, "Tamam"))));
+    document.body.append(kutu); asistanEl = kutu;
+  }
+  /* Asistanı dene: örnek bir çıktıda Bil Bakalım'ı doğrudan başlatır, ilk soruda pencereyi açar.
+     Ana sayfadaki bant ve tanıtım sayfası buraya bağlanır; asistan soru ekranının derininde aranmasın diye. */
+  function asistanDene() {
+    if (typeof ASISTAN === "undefined") return;
+    if (!ASISTAN.acik()) return asistanBilgi(ASISTAN.durum() === "bekliyor" ? "Asistan hazırlanıyor. Birkaç saniye sonra yeniden dokun."
+      : "Asistan bu sayfada açılamadı. Claude uygulamasında sayfanın Claude'u kullanmasına izin verilmemiş olabilir; sayfayı yeniden açıp izin ver.");
+    for (const anahtar of ["HB.2.2.1", "HB.2.2.2", "MAT.2.2.1"]) {
+      const x = OUTS.find(y => y.key === anahtar && playable(status(y)));
+      if (!x) continue;
+      sel.grade = x.grade; sel.course = x.course; sel.area = x.area; sel.key = x.key; sel.q = ""; sel.duz = ""; cur = null;
+      const o = outcomeObj(x), g = fits(o).find(y => y.id === "test");
+      if (!g) continue;
+      writeHash(); asistanOto = true; return g.play(g, o);
+    }
+    showHome();
   }
   function asistanAc(q) {
     asistanKapat();
@@ -874,7 +904,8 @@
       bekliyor = false; gonderDug.disabled = false; kesin = "";
       if (y == null) {
         gecmis.pop(); e.className = "msj tavus hata";
-        e.textContent = hata === "not_granted" ? "Asistan için izin verilmedi; bu sayfada kapalı." : hata === "rate_limited" ? "Çok sık sordun. Biraz bekle, sonra yeniden dene." : "Şu an yanıt veremiyorum. Biraz sonra yeniden dene.";
+        e.textContent = hata === "not_granted" ? "Asistan için izin verilmedi; bu sayfada kapalı." : hata === "rate_limited" ? "Çok sık sordun. Biraz bekle, sonra yeniden dene."
+          : hata === "anahtar_yok" ? "Asistanın sunucusu kuruldu, ama anahtarı henüz girilmedi. Anahtar girilince burada yanıt vereceğim." : "Şu an yanıt veremiyorum. Biraz sonra yeniden dene.";
         if (hata === "not_granted") { giris.disabled = true; gonderDug.disabled = true; document.querySelectorAll(".tavusla").forEach(x => x.remove()); }
         return;
       }
@@ -959,6 +990,7 @@
         h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle"),
         asistanDugme(q)),
       grid);
+    if (asistanOto) { asistanOto = false; if (q.o && typeof ASISTAN !== "undefined" && ASISTAN.acik()) later(() => asistanAc(q), 500); }
     say([exprOf(q.e), q.q]);
     warm(readAll(q, opts));
   }
