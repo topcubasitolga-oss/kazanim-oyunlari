@@ -1312,6 +1312,7 @@ select.girdi { width: auto; min-width: 150px; padding-right: 10px; }
 /* geniş ekran: içerik genişler, kuyruk büyür, ders adları tüylerin dışında hep görünür */
 @media (min-width: 1180px) {
   .yeni-ev .kapak-yazi { flex-basis: 380px; max-width: 440px; }
+  .yeni-ev .kapak-yazi .siniflar { flex-wrap: nowrap; gap: 8px; width: max-content; }   /* dört sınıf tek satırda kalsın */
   .yeni-ev .kuyruk-oran { margin-inline: 104px; }
   .yeni-ev .tuy-etiket { position: absolute; display: block; width: max-content; max-width: 100px; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--murekkep); pointer-events: none; }
   .yeni-ev .tuy.sol .tuy-etiket { right: calc(100% + 2.6cqw); text-align: right; }
