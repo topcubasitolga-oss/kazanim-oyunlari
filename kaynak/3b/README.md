@@ -14,7 +14,7 @@ kare.py, ciz.py) gerekir; araç kutusu bu depoda yoktur.
 | `ko3_ciz.py` | Şablon resimlerini çizer: `python ko3_ciz.py k_balon,k_kutu onizleme` ya da `python ko3_ciz.py k_balon son 800`. |
 | `ko4.py` | Rozetler (`r_ilk` … `r_okur`, on iki tane: kil bir madalyon ve önünde tek nesne) ve tanıtım sayfasının sahnesi (`k_tanitim`: Tavus, panda, tilki, soru tahtası, kupa). `ko3.py` üstüne kuruludur; araç kutusundan `ko2.py`, `kare.py`, `nesne*.py` gerekir. |
 | `ko4_ciz.py` | Bunları çizer: `python ko4_ciz.py r_ilk,r_yildiz onizleme`, `python ko4_ciz.py hepsi son 384`, `python ko4_ciz.py k_tanitim son 1200`. |
-| `aslan_oneri.py` | Öneri, sitede kullanılmıyor: aslanın tüylü, yeleli yeni modeli ("Canlı Karakter" yöntemi; o yeteneğin `yogur.py` dosyası gerekir). `python aslan_oneri.py 900 48 -24 aslan.png selam`. Onaylanırsa bütün karakterler bu yöntemle yeniden modellenecek. |
+| `hayvan.py` | Yeni karakterler (deneme): aslan, panda, tilki, tavşan, fil, baykuş, penguen, kurbağa. Tek betik, tür başına renk, kulak, kuyruk ve yüz farkları `TUR` tablosunda. "Canlı Karakter" yöntemi (yumuşak birleşen biçimler, konuma göre boya, taranmış tüy, gerçek göz); o yeteneğin `yogur.py` dosyası gerekir. `python hayvan.py tilki 732 40 -24 tilki_selam.png selam` (poz: `selam` duruş karesi, `sevinc` sevinç karesi). |
 | `ko_kisi.py` | İbibik karakteri (eski maskot; sitede artık kullanılmıyor). |
 | `ko_tavsan.py` | Tavşanı kulakları kesilmeyecek biçimde daha yüksek karede çizer. |
 
@@ -28,3 +28,4 @@ kare.py, ciz.py) gerekir; araç kutusu bu depoda yoktur.
    Resmin üstteki yüzde 16'sı oyun kartında kartın dışına taşar; zemin tonları `app.js` içindeki `TON` tablosundadır.
 5. Rozetler 384×384 çizilir; `python3 tools/rozet_resmi.py <cikti klasörü>` bunları 256 ve 128 piksellik WebP olarak `img/r/` altına yazar.
    Tanıtım sahnesi 1200×900 çizilir, `img/t/tanitim.webp` ve 720 piksel genişliğindeki `tanitim-720.webp` olarak konur.
+6. Yeni karakterler 732×732 çizilir (bütün türler aynı kamerayla); `python3 tools/kisi_karesi.py <çizim klasörü>` bunları 202×300 karelere çevirip `img/k2/` altına yazar.

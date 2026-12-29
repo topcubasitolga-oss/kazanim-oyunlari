@@ -93,7 +93,10 @@ const B = { sinif: 2, ders: "Hayat Bilgisi", cikti: "Sağlıklı beslenmeyi aç�
   model = () => ({ ok: false, status: 529, json: async () => ({}) });
   r = await iste({ baglam: B, mesajlar: M }); j = await r.json(); dogru(r.status === 502 && j.hata === "model" && j.durum === 529, "model hatası durum koduyla döner");
   delete env.ANTHROPIC_API_KEY; dogru((await iste({ baglam: B, mesajlar: M })).status === 503 && (await (await iste(null, { method: "GET" })).json()).hazir === false, "anahtar girilmemişse uç çalışmaz ve durum bunu söyler");
-  env.ANTHROPIC_API_KEY = "sahte-anahtar"; model = () => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "Düşün." }] }) });
+  env["kazanim-asistan"] = "ikinci-ad"; r = await iste({ baglam: B, mesajlar: M }); model = () => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "Düşün." }] }) });
+  const ik = istekler.length; await iste({ baglam: B, mesajlar: M });
+  dogru((await (await iste(null, { method: "GET" })).json()).hazir === true && istekler[ik].o.headers["x-api-key"] === "ikinci-ad", "anahtar ikinci adla (kazanim-asistan) kaydedilmişse o okunur");
+  delete env["kazanim-asistan"]; env.ANTHROPIC_API_KEY = "sahte-anahtar";
   let son = 0; for (let i = 0; i < 125; i++) son = (await iste({ baglam: B, mesajlar: M }, { headers: { "x-forwarded-for": "10.9.9.9" } })).status;
   dogru(son === 429, "bir adresten dakikada 120 istekten sonrası reddedilir");
   // günlük tavan: ayrı bir kopyada, sınır 3

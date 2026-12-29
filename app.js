@@ -285,7 +285,8 @@
     { id: "tavsan", ad: "Tavşan", sira: ui("Sıra Tavşan'da."), bir: ui("Birinci Tavşan!") },
     { id: "baykus", ad: "Baykuş", sira: ui("Sıra Baykuş'ta."), bir: ui("Birinci Baykuş!") }
   ];
-  const kisiSrc = (id, sevinc) => "img/k/" + id + (sevinc ? "_z" : "") + ".webp";
+  // Deneme modunda yeni (tüylü) karakter kareleri kullanılır: img/k2. Onaylanınca img/k'nin yerine geçecek.
+  const kisiSrc = (id, sevinc) => (BANK.DENEME ? "img/k2/" : "img/k/") + id + (sevinc ? "_z" : "") + ".webp";
   const kisiImg = (id, sevinc, cls) => h("img" + (cls ? "." + cls : ""), { src: kisiSrc(id, sevinc), alt: "", draggable: "false", decoding: "async" });
   const SAHNE_RESMI = { zirve: ["gok", "dag"], yarisma: ["salon", "kursu"], test: ["sinif"], kutu: ["sinif"], dy: ["sinif"], bul: ["sinif"], cark: ["sinif"], balon: ["gok"], meyve: ["gok"],
     kostebek: ["bahce"], grup: ["bahce"], sirala: ["bahce"], labirent: ["bahce"], esle: ["masa"], hafiza: ["masa"], kart: ["masa"], anlat: ["sinif"] };
@@ -674,7 +675,7 @@
       dar ? SE.darKapak() : kapak,
       h("main.ev" + (dar ? ".panel" : ""),
         SE && !dar ? SE.evBandi() : null,
-        YENI_EV && !dar && typeof ASISTAN !== "undefined" && !(typeof SINIF !== "undefined" && SINIF.oturum()) ? h("section.ogrbant.giris-bant", { "aria-label": "Yapay zekâ asistanı" },
+        YENI_EV && !dar && typeof ASISTAN !== "undefined" && !(typeof SINIF !== "undefined" && SINIF.oturum()) ? h("section.ogrbant.asistan-bant", { "aria-label": "Yapay zekâ asistanı" },
           h("p.ogrbant-yazi", h("b", "Tavus'la düşün deneniyor. "), "Yapay zekâ asistanı cevabı söylemez; ipucu ve sorularla öğrencinin kendisinin bulmasını sağlar."),
           h("div.ogrbant-dug", h("button.go", { type: "button", onclick: asistanDene }, "Asistanı dene"))) : null,
         dar ? null : denemeBant,

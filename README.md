@@ -71,6 +71,8 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `ses.js`, `ses/` | Hazır seslendirme: `ses/p/<paket>.mp3` sesler, `ses/i/<tema>.json` dizinler; yeni sesin paketleri `ses/p/c-*.mp3`, dizini `ses/i/c.json`. Yeni sesle okunan dersler `ses.js` içindeki `SES_C` listesindedir |
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
 | `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
+| `img/k2/` | Yeni karakter kareleri (deneme): tüylü, gerçek gözlü sekiz karakter, aynı 202×300 tuvalde ve aynı adlarla. Deneme modunda `img/k/` yerine bunlar kullanılır (`app.js`: `kisiSrc`); onaylanınca `img/k/`nin yerine geçecek. Tavus şimdilik eski kareleriyle durur |
+| `tools/kisi_karesi.py` | Yeni karakter çizimlerini ortak ölçek ve ortak taban hizasıyla `img/k2/` karelerine çevirir |
 | `img/t/` | Tavus'un büyük çizimleri: ana sayfadaki on iki tüylü yelpaze (`menu.webp`), başlangıç ve bitiş kartları (`selam.webp`, `sevinc.webp`), yüz (`yuz.webp`), site simgeleri |
 | `img/o/` | Şablon resimleri: on yedi şablonun kil nesnelerle kurulmuş 3B resmi (`<oyun>.webp` 640×400, `<oyun>-320.webp` 320×200); oyun kartında, şablon rafında ve oyun içi listede kullanılır |
 | `img/r/` | Rozetler: on iki rozetin 3B resmi (`<rozet>.webp` 256 piksel, `<rozet>-128.webp`) |

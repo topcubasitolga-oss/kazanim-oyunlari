@@ -9,6 +9,7 @@
 
    Gizli değerler (sunucunun ortam değişkenleri; depoya, siteye ya da sohbete YAZILMAZ):
      ANTHROPIC_API_KEY  Anthropic Console'dan alınan anahtar. Hesap sahibi kendisi girer.
+                        (30 Aralık 2026'da "kazanim-asistan" adıyla kaydedildi; o ad da okunur.)
    İsteğe bağlı:
      ASISTAN_MODEL      varsayılan claude-haiku-5-5
      ANTHROPIC_SURUM    anthropic-version başlığı; varsayılan aşağıda. Güncel değer: https://platform.claude.com/docs/en/api/messages/create
@@ -19,6 +20,7 @@
    Bu sayaçlar sunucu yeniden başlayınca sıfırlanır: asıl harcama sınırını Anthropic Console'dan koy.
    Kurallar (kural) ve cevap denetimi (eleVeriyor) asistan.js ile aynıdır; tools/asistan_testi.js ikisini karşılaştırır. */
 const ortam = ad => (typeof Deno !== "undefined" && Deno.env.get(ad)) || "";
+const anahtar = () => ortam("ANTHROPIC_API_KEY") || ortam("kazanim-asistan");
 const MODEL = ortam("ASISTAN_MODEL") || "claude-haiku-5-5";
 const SURUM = ortam("ANTHROPIC_SURUM") || "2026-10-21";
 const IZINLI = (ortam("IZINLI_KAYNAK") || "https://topcubasitolga-oss.github.io").split(",").map(s => s.trim()).filter(Boolean);
@@ -91,7 +93,7 @@ function mesajAl(m) {
 }
 async function modeleSor(b, mesajlar) {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
-    headers: { "x-api-key": ortam("ANTHROPIC_API_KEY"), "anthropic-version": SURUM, "content-type": "application/json" },
+    headers: { "x-api-key": anahtar(), "anthropic-version": SURUM, "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 160, system: kural(b), messages: mesajlar }) });
   if (!r.ok) { console.error("asistan: model " + r.status); const e = new Error("model"); e.durum = r.status; throw e; }   // yalnızca durum kodu yazılır
   const j = await r.json();
@@ -100,10 +102,10 @@ async function modeleSor(b, mesajlar) {
 async function isle(req) {
   const kaynak = req.headers.get("origin") || "", izinli = IZINLI.includes(kaynak) ? kaynak : "";
   if (req.method === "OPTIONS") return izinli ? yanit(204, {}, izinli) : yanit(403, { hata: "kaynak" });
-  if (req.method === "GET") return yanit(200, { hazir: !!ortam("ANTHROPIC_API_KEY"), model: MODEL }, izinli);
+  if (req.method === "GET") return yanit(200, { hazir: !!anahtar(), model: MODEL }, izinli);
   if (!izinli) return yanit(403, { hata: "kaynak" });
   if (req.method !== "POST") return yanit(405, { hata: "yöntem" }, izinli);
-  if (!ortam("ANTHROPIC_API_KEY")) return yanit(503, { hata: "anahtar yok" }, izinli);
+  if (!anahtar()) return yanit(503, { hata: "anahtar yok" }, izinli);
   const adres = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?", simdi = Date.now();
   const son = (sayac.get(adres) || []).filter(t => simdi - t < 60000);
   if (son.length >= DAKIKADA) return yanit(429, { hata: "çok sık" }, izinli);
