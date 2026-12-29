@@ -4,7 +4,7 @@ Kullanım: python3 tools/ses_paket.py ses_liste.json onbellek_klasoru
 Çıktı: ses/p/<paket>.mp3 (sesler art arda), ses/i/<tema>.json ({p: paketler, k: "anahtarlar", d: [paket sırası, bayt başı, uzunluk, ...]}).
 Bir temaya özgü ses o temanın paketine; aynı dersin birkaç temasında geçen ses "<ders>-ortak", dersler arası ortak ses "ortak" paketine girer.
 Tarayıcı sesi HTTP Range isteğiyle yalnızca gereken bayt aralığını indirerek alır."""
-import json, os, sys, shutil, collections
+import json, os, sys, collections
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 L = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -41,9 +41,15 @@ for k in sorted(item):
         continue
     grup[depo(k)].append((k, f))
 
+# Eski paketler ve dizinler silinir. Yeni sesin dosyaları (c-*.mp3, c.json) bu aracın değildir (tools/ses_c.py yazar),
+# yeni sesle okunan derslerin eski Piper paketleri de (liste onları içermez) yedek olarak yerinde kalır: ikisine de dokunulmaz.
 for d in ("p", "i"):
-    shutil.rmtree(os.path.join(OUT, d), ignore_errors=True)
-    os.makedirs(os.path.join(OUT, d))
+    kl = os.path.join(OUT, d)
+    os.makedirs(kl, exist_ok=True)
+    for f in os.listdir(kl):
+        if f.startswith("c-") or f == "c.json":
+            continue
+        os.remove(os.path.join(kl, f))
 # Büyük paketler 3 MB'lık parçalara bölünür: sunucu Range desteklemezse yalnızca gereken parça indirilir.
 PARCA = 3_000_000
 boy = {}

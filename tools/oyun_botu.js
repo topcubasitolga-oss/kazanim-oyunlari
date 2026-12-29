@@ -102,7 +102,7 @@
       if (S.querySelector('.end')) return { act: 'done', yildiz: (txt(S.querySelector('.bigstars')).match(/★/g) || []).length };
       switch (gid) {
         case 'test': return pickOpt(k, S, '.opt', '.ot');
-        // Anlat Bakalım (deneme): doğru cevap yok; süre düğmesi bir kez denenir, sonra "Anlattım" denir.
+        // Anlat Bakalım: doğru cevap yok; süre düğmesi bir kez denenir, sonra "Anlattım" denir.
         case 'anlat': {
           const sd = S.querySelector('.sayac:not(.e1):not(.e2):not(.e3) .sayac-dug');
           if (sd && !tried.has('anlat-sure')) { tryAdd('anlat-sure'); mark(sd); return { act: 'click' }; }

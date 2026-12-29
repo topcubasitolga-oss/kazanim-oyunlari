@@ -14,7 +14,6 @@
    - Bağlam temelli sorular (q.ctx) okuma metinli soru sayılır: hareketli oyunlara ve süreli yarışmaya girmez.
    - Düzey ya da bağlam seçildiğinde (meta.secim) yalnızca soru oyunları açılır; yarışma, seçimdeki sorular 10'a ulaşıyorsa oynanır.
    - Sözlü ve açık uçlu sorular (havuzda acik) yalnızca Anlat Bakalım'da kullanılır: doğru cevap işaretlenmediği için öbür oyunlara girmez.
-     Anlat Bakalım şimdilik deneme şablonudur; yalnızca meta.deneme verildiğinde değerlendirilir.
    Karar çıktının bütün tohumlarındaki havuzlara göre verilir; böylece şablon listesi her açılışta aynı kalır.
    Oyunlar da yalnızca kurala uyan soruları ve öğeleri kullanır (UYGUN.items). */
 const UYGUN = (function () {
@@ -62,7 +61,7 @@ const UYGUN = (function () {
     grup: { need: "groups", min: 1 },
     kostebek: { need: "groups", min: 1, list: moleSets, why: "Öğeler uzun ya da işlem gerektiriyor; köstebek üç saniyede kaybolur." },
     sirala: { need: "orders", min: 1 },
-    anlat: { need: "acik", min: 1, deneme: true }
+    anlat: { need: "acik", min: 1 }
   };
   const NONE = { quiz: "Bu çıktıda soru yok.", pairs: "Bu çıktıda eşleştirilecek kavram çifti yok.", groups: "Bu çıktıda gruplanacak kavram yok.", orders: "Bu çıktıda doğal bir sıralama yok.", acik: "Bu çıktıda sözlü ve açık uçlu soru yok." };
   // Düzey ya da bağlam seçiliyken: etiket yalnızca sorularda bulunur.
@@ -124,7 +123,6 @@ const UYGUN = (function () {
     const m = meta || {}, out = {}, yok = m.secim === "a" ? SECIM_A : m.secim ? SECIM : NONE;
     Object.keys(RULES).forEach(id => {
       const r = RULES[id];
-      if (r.deneme && !m.deneme) return;
       // Saygı kuralları içerikten önce gelir: gerekçe olarak da onlar gösterilir.
       if (m.course === "dkab" && SACRED.includes(id)) { out[id] = { ok: false, why: "Dinî kavram ve ifadeler vurma, patlatma ya da yakalama oyunlarında kullanılmaz." }; return; }
       if (id === "kostebek" && NATIONAL.test(m.text || "")) { out[id] = { ok: false, why: "Millî değerler ve semboller vurma oyununda kullanılmaz." }; return; }

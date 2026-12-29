@@ -4,7 +4,8 @@ Kullanım: python3 tools/ses_ui.py ses_liste.json [onbellek_klasoru]
 app.js içindeki sabit cümleler (sayUI("..."), ui("...") ve oyun tanıtımları) değişince çalıştırılır:
   node tools/ses_topla.js /tmp/ses_liste.json && python3 tools/ses_ui.py /tmp/ses_liste.json
 Paketteki mevcut sesler olduğu gibi korunur; yalnızca yeni cümleler Piper ile seslendirilir (tools/ses_uret.py ile aynı ayarlar).
-Soru ve kart metinleri değiştiyse bütün paketler için ses_uret.py ve ses_paket.py kullanılır."""
+Soru ve kart metinleri değiştiyse bütün paketler için ses_uret.py ve ses_paket.py kullanılır.
+Arayüz cümleleri yeni seste (C sesi) de bulunmalıdır: node tools/ses_topla.js liste_c.json --c, ardından tools/ses_c.py."""
 import json, os, sys
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

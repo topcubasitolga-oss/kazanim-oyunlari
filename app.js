@@ -91,7 +91,7 @@
       if (!probe) { const first = part(pk, off, len); probe = first.then(() => !bufs[pk], () => true); return first; }
       return probe.then(ok => ok ? part(pk, off, len) : whole(pk).then(b => b.slice(off, off + len)));
     }
-    // Ses önce deneme dizininde (varsa), sonra temanın dizininde, en son arayüz dizininde aranır.
+    // Ses önce yeni sesin dizininde (çıktı o katmandaysa: SES.katman), sonra temanın dizininde, en son arayüz dizininde aranır.
     function clip(t, l) {
       const k = sesKey(l, t), ck = (once || "") + "|" + k;
       if (urls.has(ck)) return urls.get(ck);
@@ -151,7 +151,7 @@
         await new Promise(r => setTimeout(r, 140));
       }
     }
-    return { speak, stop, area: a => { area = a; index("ui"); index(a); }, deneme: n => { once = n || null; index(once); }, prefetch: list => list.forEach(([t, l]) => clip(t, l)) };
+    return { speak, stop, area: a => { area = a; index("ui"); index(a); }, katman: n => { once = n || null; index(once); }, prefetch: list => list.forEach(([t, l]) => clip(t, l)) };
   })();
   const speakable = t => t != null && /[\p{L}\p{N}]/u.test(String(t));
   const parts = (list, ui) => [].concat(list).filter(speakable).map(t => [sesMetin(t), ui ? "tr" : sesDil(curLang, sesMetin(t))]);
@@ -253,12 +253,9 @@
     { id: "kostebek", name: "Köstebek Vur", desc: "Yalnızca doğru köstebeklere dokun.", icon: "🕳️", needs: "groups", play: playMole },
     { id: "sirala", name: "Sırala", desc: "Kartlara doğru sırayla dokun.", icon: "🔢", needs: "orders", play: playOrder },
     { id: "labirent", name: "Labirent", desc: "Doğru cevaba yürü, hayaletten kaç.", icon: "🌀", needs: "quiz", play: playMaze },
-    { id: "meyve", name: "Uçan Meyve", desc: "Doğru cevabı taşıyan meyveyi yakala.", icon: "🍎", needs: "quiz", play: playFruit }
+    { id: "meyve", name: "Uçan Meyve", desc: "Doğru cevabı taşıyan meyveyi yakala.", icon: "🍎", needs: "quiz", play: playFruit },
+    { id: "anlat", name: "Anlat Bakalım", desc: "Soruyu dinle, düşün, sonra anlat.", icon: "🗣️", needs: "acik", play: playTell }
   ];
-  // Deneme şablonu: yalnızca deneme modunda listeye girer (yayına alınınca yukarıdaki listeye taşınır).
-  // dn("...") cümlelerini tools/ses_topla.js --deneme toplar; olağan ses listesine girmezler.
-  const dn = s => s;
-  if (BANK.DENEME) GAMES.push({ id: "anlat", deneme: true, name: "Anlat Bakalım", desc: "Soruyu dinle, düşün, sonra anlat.", tam: dn("Anlat Bakalım. Soruyu dinle, düşün, sonra anlat."), needs: "acik", play: playTell });
   const FIT = { uygun: "Oyuna uygun", kismen: "Kısmen uygun", degil: "Oyuna uygun değil" };
 
   /* ---------- çizimler ---------- */
@@ -420,7 +417,7 @@
       let kardes = (ar ? ar.outs : []).filter(y => y.key !== x.key && BANK.info(y.key).ready).map(y => ({ code: y.code, pool: BANK.get(y.key, 0) }));
       // Seçim yalnızca soruları süzer: etiket sorulardadır. Yarışma havuzu da yalnızca seçimdeki sorulardan kurulur.
       const suz = d => o => Object.assign({}, o, { quiz: o.quiz.filter(q => BANK.uyar(q, d)), pairs: [], groups: [], orders: [], pairHint: undefined }, d === "a" ? null : { acik: [] });
-      const yargi = (ps, d, kd) => UYGUN.judge(ps, { course: x.course, grade: x.grade, text: x.text, kardes: kd, secim: d || false, deneme: BANK.DENEME });
+      const yargi = (ps, d, kd) => UYGUN.judge(ps, { course: x.course, grade: x.grade, text: x.text, kardes: kd, secim: d || false });
       /* Soru türü seçenekleri: sorular etiketliyse açılır; her seçenekteki soru sayısı süzülmemiş havuzdan sayılır.
          Bir tür, o seçimde en az bir şablon açılıyorsa sunulur (ör. üç soruluk tek bağlam oyun açmaya yetmez). */
       let say = null;
@@ -434,13 +431,13 @@
         if (Object.keys(say).length < 2) say = null;   // "Tümü"den başka seçenek yoksa seçici açılmaz
       }
       if (sel.duz && !(say && say[sel.duz])) { sel.duz = ""; writeHash(); }
-      const duz = sel.duz, ozet = meta(p);   // başlıktaki özet seçimden etkilenmez: seçenek değişince sayfa oynamasın
+      const duz = sel.duz, ozet = meta(p), sozlu = p.acik.length;   // başlıktaki özet seçimden etkilenmez: seçenek değişince sayfa oynamasın
       if (duz) { pools = pools.map(suz(duz)); Object.assign(p, suz(duz)(p)); kardes = []; }
-      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course, pools, kardes, say, duz, ozet, uy: yargi(pools, duz, kardes) });
+      cur = Object.assign(p, { key: x.key, code: x.code, text: x.text, sb: x.sb, grade: x.grade, course: x.course, pools, kardes, say, duz, ozet, sozlu, uy: yargi(pools, duz, kardes) });
     }
     SES.area(x.course + "-" + x.grade + "-" + x.area);
-    // Deneme çıktısında bütün sesler deneme paketinden (yeni ses) gelir.
-    SES.deneme(BANK.DENEME && BANK.denemeVar(x.key) ? "deneme" : null);
+    // Yeni sesle okunan derslerde (ses.js: SES_C) ve denenen çıktılarda sesler önce yeni sesin dizininden gelir.
+    SES.katman(SES_C.includes(x.course + "-" + x.grade) || (BANK.DENEME && BANK.denemeVar(x.key)) ? "c" : null);
     return cur;
   }
   function choose(x) { sel.grade = x.grade; sel.course = x.course; sel.area = x.area; sel.key = x.key; sel.q = ""; sel.duz = ""; cur = null; showHome("games"); }
@@ -454,9 +451,9 @@
           onclick: () => { sel.duz = d.id; cur = null; showHome("duz"); } }, d.ad, h("span.suz-say", String(o.say[d.id]))))),
       h("p.duz-tanim", (DUZ.find(d => d.id === o.duz) || DUZ[0]).tanim));
   }
-  // Deneme modunda sorunun etiketi sorunun üstünde yazar (öğretmen ve uzman denetimi için).
+  // Etiketli sorunun düzeyi sorunun üstünde yazar (öğretmen için).
   function duzeyEl(q) {
-    if (!BANK.DENEME || !q.lv) return null;
+    if (!q.lv) return null;
     const k = BANK.kume(q.lv), ad = DUZ[k].ad;
     return h("p.qduzey.k" + k, h("b", ad), ad.toLocaleLowerCase("tr") === BLOOM[q.lv] ? "" : ": " + BLOOM[q.lv]);
   }
@@ -486,7 +483,8 @@
   }
   const fits = o => GAMES.filter(g => o.uy && o.uy[g.id] && o.uy[g.id].ok);
   function gamesGrid(o) {
-    const on = fits(o), off = GAMES.filter(g => !on.includes(g));
+    // Sözlü sorusu olmayan çıktıda Anlat Bakalım uymayanlar arasında anılmaz: her çıktıda her soru türü bulunmak zorunda değildir.
+    const on = fits(o), off = GAMES.filter(g => !on.includes(g) && (g.needs !== "acik" || o.sozlu));
     const yar = on.filter(g => g.yaris), oyun = on.filter(g => !g.yaris);
     const stars = g => { const b = best[o.key + "|" + g.id] || 0; return h("span.yildizlar", { "aria-label": "En iyi sonuç: " + b + " yıldız" }, starStr(b)); };
     // Yarışmalar: en az 10 soruyla oynanan iki büyük kart
@@ -631,7 +629,7 @@
           h("div.oyunbol-ek", h("span.kod", out.code), h("span.rozet.d-" + s, ST[s]), playable(s) ? h("span.sayilar", o.ozet) : null)),
         o.fitNote ? h("p.bilginot", o.fitNote) : null,
         BANK.DENEME && BANK.denemeVar(out.key) ? h("p.bilginot.deneme", h("b", "Deneme modu. "),
-          "Bu çıktıda sorular türlerine göre etiketlendi ve seslendirme yeni sesle yapılıyor. Ses yapay zekâ ile üretilmiştir. Öbür ziyaretçiler bu sürümü görmez.") : null,
+          "Bu çıktıda denenen sorular gösteriliyor. Öbür ziyaretçiler bu sürümü görmez.") : null,
         out.sb.length ? h("details.surec", h("summary", "Süreç bileşenleri (" + out.sb.length + ")"), h("ul", out.sb.map(t => h("li", t)))) : null,
         playable(s) && o.say ? duzSecici(o) : null,
         playable(s) ? gamesGrid(o) : h("p.bilginot.yumusak", s === "degil"
@@ -656,8 +654,9 @@
         gamesBox,
         h("footer.altlik",
           h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
-          BANK.DENEME ? h("p", "Deneme modundaki ses: Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı). Ses yapay zekâ ile üretilmiştir.") : null,
-          h("p", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori). Tavus, öbür karakterler ve oyun sahneleri Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Yazı tipi: Lexend (OFL).")))
+          h("p", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori); " + SES_C.map(a => { const [c, g] = a.split("-"); return g + ". sınıf " + (COURSES.find(y => y.id === c) || {}).name; }).join(", ")
+            + " dersinde Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı). Sesler yapay zekâ ile üretilmiştir."),
+          h("p", "Tavus, öbür karakterler ve oyun sahneleri Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Yazı tipi: Lexend (OFL).")))
     );
     // Seçimden sonra sayfa, yeni açılan bölüme kayar; odak oradaki ilk düğmeye geçer.
     const scroll = (el, block) => el && el.scrollIntoView({ block, behavior: still ? "auto" : "smooth" });
@@ -779,7 +778,7 @@
     })();
   }
 
-  /* ---------- Anlat Bakalım (deneme şablonu) ----------
+  /* ---------- Anlat Bakalım ----------
      Sözlü ve açık uçlu sorular (yaratma basamağı). Doğru cevap işaretlenmez: soru okunur, önce düşünme sonra anlatma süresi tutulur.
      Öğretmen için yanıtta aranacak ölçütler açılır kutuda durur. Öğrenci anlatınca "Anlattım" der; geçilen soru sayılmaz. */
   const DUSUN = 20, ANLAT = { 1: 45, 2: 60, 3: 75, 4: 90 };
@@ -789,7 +788,7 @@
     let i = 0, anlatilan = 0;
     (function next() {
       if (i >= qs.length) return finish(g, o, st.body, anlatilan, qs.length, anlatilan === qs.length ? 3 : anlatilan ? 2 : 1,
-        "Anlattığın soru: " + anlatilan + " / " + qs.length, { soz: dn("Tebrikler! Sorularını anlattın."), baslik: anlatilan ? "Anlattın!" : "Bitti" });
+        "Anlattığın soru: " + anlatilan + " / " + qs.length, { soz: ui("Tebrikler! Sorularını anlattın."), baslik: anlatilan ? "Anlattın!" : "Bitti" });
       const q = qs[i];
       let evre = 0, bitis = 0, tik = 0;   // evre: 0 bekliyor, 1 düşünme, 2 anlatma, 3 süre doldu
       const ad = h("span.sayac-ad", "Düşünme süresi"), sayi = h("b.sayac-sayi", String(DUSUN)), cubuk = h("i");
@@ -804,9 +803,9 @@
       function evreye(n) {
         clearInterval(tik); evre = n;
         sayac.className = "sayac e" + n;
-        if (n === 1) { ad.textContent = "Düşün"; dugme.textContent = "Anlatmaya geç"; bitis = Date.now() + DUSUN * 1000; sayUI(dn("Önce düşün.")); }
-        else if (n === 2) { ad.textContent = "Anlat"; dugme.textContent = "Süreyi yeniden başlat"; bitis = Date.now() + sure * 1000; beep(true); sayUI(dn("Şimdi anlat.")); }
-        else { ad.textContent = "Süre doldu"; sayi.textContent = "0"; cubuk.style.width = "0%"; dugme.textContent = "Süreyi yeniden başlat"; beep(true); sayUI(dn("Süre doldu.")); return; }
+        if (n === 1) { ad.textContent = "Düşün"; dugme.textContent = "Anlatmaya geç"; bitis = Date.now() + DUSUN * 1000; sayUI("Önce düşün."); }
+        else if (n === 2) { ad.textContent = "Anlat"; dugme.textContent = "Süreyi yeniden başlat"; bitis = Date.now() + sure * 1000; beep(true); sayUI("Şimdi anlat."); }
+        else { ad.textContent = "Süre doldu"; sayi.textContent = "0"; cubuk.style.width = "0%"; dugme.textContent = "Süreyi yeniden başlat"; beep(true); sayUI("Süre doldu."); return; }
         ciz(); tik = setInterval(ciz, 250); T.push(tik);
       }
       const ileri = ok => { clearInterval(tik); if (ok) anlatilan++; st.mark(i, ok); i++; next(); };

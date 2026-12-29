@@ -233,7 +233,8 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 .uymayan summary { font-weight: 500; }
 
 /* henüz çıktı seçilmediyse: on altı şablonun rafı */
-.rafizgara { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; margin: 32px 0 0; padding: 0; list-style: none; }
+/* 17 şablon: sütun sayısı, son satırda tek karo kalmayacak biçimde seçilir (9+8, 6+6+5, 5+5+5+2, üçlü satırlar). */
+.rafizgara { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 12px; margin: 32px 0 0; padding: 0; list-style: none; }
 .rafkaro { display: grid; align-content: start; justify-items: center; gap: 10px; padding: 10px 10px 14px; border-radius: var(--k2); border: 1.5px solid var(--cizgi); background: var(--beyaz); font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; }
 .altlik { margin-top: 96px; padding-block: 28px 44px; border-top: 1.5px solid var(--cizgi); }
 .altlik p { max-width: 92ch; margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: var(--murekkep-2); }
@@ -272,7 +273,7 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 }
 @media (max-width: 760px) {
   .dersizgara { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .rafizgara { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rafizgara { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .ev { margin-top: -40px; border-radius: 36px 36px 0 0; }
   .dersbolum { padding-top: 48px; } .oyunbol, .raf { padding-top: 56px; } .secim { margin-top: 56px; padding-block: 40px 48px; }
   .altlik { margin-top: 72px; }
@@ -722,13 +723,13 @@ img.emo { display: inline-block; width: 1.18em; height: 1.18em; vertical-align: 
 /* yarışma sorusu: harfli cevap çubukları */
 .ysoru { display: grid; gap: 12px; }
 .qlead { margin: 0; font-size: 15px; font-weight: 700; color: var(--muted); }
-/* sorunun düzey etiketi (deneme modunda görünür) */
+/* sorunun düzey etiketi (etiketli sorularda sorunun üstünde) */
 .qduzey { margin: 0; align-self: center; justify-self: center; padding: 3px 12px; border-radius: 999px; background: var(--sis); font-size: 13px; font-weight: 500; color: var(--muted); }
 .qduzey::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--s4); }
 .qduzey.k2::before { background: var(--s1); }
 .qduzey.k3::before { background: var(--s3); }
 .qduzey b { font-weight: 700; color: var(--ink); }
-/* Anlat Bakalım (deneme şablonu): sözlü ve açık uçlu soru, süre sayacı, öğretmen için ölçütler */
+/* Anlat Bakalım: sözlü ve açık uçlu soru, süre sayacı, öğretmen için ölçütler */
 .stage.anlat { gap: 14px; }
 .sayac, .olcut { align-self: center; width: 100%; max-width: 560px; border-radius: 18px; background: #fff; box-shadow: var(--shadow); }
 .sayac { display: grid; gap: 10px; padding: 14px 18px 16px; }

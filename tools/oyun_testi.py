@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """Bütün oyunları gerçek dokunuşlarla baştan sona oynatan test.
 Kullanım: python3 tools/oyun_testi.py --url http://127.0.0.1:8765/index.html --boyut 768x1024 [--her 1] [--oyun cark,test] [--cikti sonuc.json]
-Deneme modu ve soru türü seçimi: --sorgu deneme --sec b --anahtar HB.2.2.1  (sec: 1, 2, 3, b ya da a; adresin beşinci parçası)
+Soru türü seçimi: --sec b --anahtar HB.2.2.1  (sec: 1, 2, 3, b ya da a; adresin beşinci parçası). Deneme modu: --sorgu deneme
 Her ders-sınıf için öğrenme çıktıları seçer, her açık oyunu başlatır ve tools/oyun_botu.js ile sonuna kadar oynar.
 Dokunmadan önce öğenin ortasında başka bir öğe var mı (üstü kapalı mı), ekranda mı diye bakar; sayfa hatalarını,
 yatay taşmayı, kesilen yazıları, bitmeyen oyunları raporlar. Zaman 4 kat hızlı akar, ses taklit edilir.
-Sonunda sesin kaynağını da yazar: istenen paketler, hazır sesi olmayan metinler, deneme modunda olağan paketten gelen ses."""
-import argparse, asyncio, collections, json, os, time
+Sesin kaynağını da sınar: hazır sesi olmayan metin ve yeni sesli derste (ses.js: SES_C) şimdiki sesin paketinden,
+öbür derslerde yeni sesin paketinden gelen ses kusur sayılır; sonunda istenen paketler yazılır."""
+import argparse, asyncio, collections, json, os, re, time
 from playwright.async_api import async_playwright
 
 BOT = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "oyun_botu.js"), encoding="utf-8").read()
@@ -82,6 +83,9 @@ async def oyna(pg, url, key, yol, gid, kusur, sonuc, n, sorgu=""):
     return False
 
 
+SES_C = json.loads(re.search(r"const SES_C = (\[[^\]]*\])", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ses.js"), encoding="utf-8").read()).group(1))
+
+
 async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:8765/index.html")
@@ -133,8 +137,14 @@ async def main():
                     paket.update(ses["paket"].keys())
                     for t in ses["cihaz"]:
                         cihaz[t] += 1
-                        if cihaz[t] == 1:
-                            print(f"   hazır ses yok: {key} {gid}: {t!r}", flush=True)
+                        kusur[("hazır ses yok", t[:70], gid)].append(key)
+                    # Ses ayrımı: yeni sesle okunan derste (ses.js: SES_C) her ses yeni sesin paketlerinden (c-*) gelmeli,
+                    # öbür derslerde yeni sesin paketi istenmemeli. Denenen çıktılar da yeni sestedir; deneme modunda bakılmaz.
+                    if "deneme" not in a.sorgu:
+                        csesli = f"{ders}-{g}" in SES_C
+                        for pk in ses["paket"]:
+                            if csesli != pk.startswith("c-"):
+                                kusur[("ses karışıyor", ("şimdiki sesin paketi " if csesli else "yeni sesin paketi ") + pk, gid)].append(key)
                 except Exception as e:
                     kusur[("test hatası", type(e).__name__, "")].append(f"{key} {gid}: {str(e)[:120]}")
             yeni = hatalar[once:]
@@ -152,9 +162,6 @@ async def main():
     # Ses: oyunlar sırasında hangi paketlerden ses istendi; hazır sesi bulunmayan (cihaz sesine düşen) metin oldu mu.
     print("ses paketleri:", ", ".join(sorted(paket)) or "yok")
     print("hazır sesi olmayan metin:", len(cihaz), list(cihaz)[:8] if cihaz else "")
-    if "deneme" in a.sorgu:
-        olagan = sorted(k for k in paket if not k.startswith("deneme"))
-        print("deneme modunda olağan paketten gelen ses:", olagan or "yok")
     if a.cikti:
         json.dump({"kusur": {" | ".join(k): v for k, v in kusur.items()}, "sonuc": sonuc}, open(a.cikti, "w"), ensure_ascii=False, indent=1)
 

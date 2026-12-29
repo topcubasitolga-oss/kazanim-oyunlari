@@ -13,3 +13,7 @@ function sesKey(lang, t) {
 }
 // İçerik metninin dili: İngilizce derste Türkçe harf geçmeyen metinler İngilizce okunur.
 function sesDil(lang, t) { return lang === "en" && !/[çğıöşüÇĞİÖŞÜ]/.test(t) ? "en" : "tr"; }
+/* Yeni sesle (C sesi: Supertonic 3, M3) okunan ders-sınıflar. Bu derslerin çıktılarında her ses önce ses/i/c.json dizininde
+   aranır (paketler ses/p/c-*.mp3); orada bulunmayan ses şimdiki sesin (Piper) dizinlerinden gelir.
+   tools/ses_topla.js aynı listeyi kullanır: bu dersler olağan listeye girmez, --c listesine girer. */
+const SES_C = ["hayat-2"];

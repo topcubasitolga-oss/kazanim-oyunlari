@@ -14,15 +14,24 @@
    Düzey etiketi: q harfinin hemen ardına bilişsel basamağın numarası yazılır (q1 ... q6).
      1 hatırlama, 2 anlama, 3 uygulama, 4 çözümleme, 5 değerlendirme, 6 yaratma
      Ekranda üç küme gösterilir (BANK.kume): 1 hatırlama, 2-3 anlama ve uygulama, 4-6 üst düzey düşünme.
+     Etiketleme ölçütü (sorunun öğrenciden istediği zihinsel iş):
+       1 hatırlama      öğrenilen bilgiyi ya da kuralı tanır, söyler
+       2 anlama         nedenini açıklar, sonucunu kestirir, örneği ayırt eder, metinde verilen bilgiyi bulur
+       3 uygulama       bildiğini belirli bir günlük durumda kullanır
+       4 çözümleme      iki durumu karşılaştırır, neden ile sonucu ilişkilendirir, veriden örüntü çıkarır
+       5 değerlendirme  bir düşünceyi ya da öneriyi ölçüte göre yargılar, en uygun çözümü seçer
+       6 yaratma        çoktan seçmeliyle ölçülmez: sözlü ve açık uçlu sorularla (a satırları) çalışılır
    Bağlam: "b Başlık¶Metin" satırı bir bağlam açar; ardından gelen q ve a satırları o bağlamın sorularıdır.
      Bağlam metni sorunun görsel alanına yerleşir (q.e), soru bağlamın sıra numarasını taşır (q.ctx).
      Bağlam, q ya da a olmayan ilk satırda ya da boş bir b satırında kapanır.
+     Bir bağlamın soruları basamak basamak ilerler: bilgiyi bul (2), ilişkiyi kur (4), karar ver (5).
    Sözlü ve açık uçlu soru: "a Soru | ölçüt | ölçüt | ölçüt". Doğru cevap işaretlenmez; öğrenci anlatır, süre tutulur.
      Ölçütler öğretmen içindir: yanıtta aranacaklar. Basamağı yazılmazsa 6 (yaratma) sayılır; a5 gibi de yazılabilir.
-     Havuzda acik dizisinde durur: { q, e, k: [ölçütler], lv, ctx }.
+     Havuzda acik dizisinde durur: { q, e, k: [ölçütler], lv, ctx }. Bağlamsız a satırları bağlamlardan önce yazılır.
 
-   Deneme içeriği (BANK.deneme): aynı yazımla ayrı bir depoda durur ve yalnızca deneme modunda (adreste ?deneme)
-   havuza katılır; o çıktının soruları deneme deposundakilerle değişir, eşleştirme, gruplama ve sıralama aynı kalır. */
+   Deneme içeriği (BANK.deneme, icerik/deneme.js): aynı yazımla ayrı bir depoda durur ve yalnızca deneme modunda
+   (adreste ?deneme) havuza katılır; o çıktının soruları deneme deposundakilerle değişir, eşleştirme, gruplama ve sıralama
+   aynı kalır. Onaylanan içerik dersin kendi dosyasına taşınır. */
 const BANK = (function () {
   const M = Object.create(null);
   const FITS = { u: "uygun", k: "kismen", d: "degil" };
@@ -90,7 +99,7 @@ const BANK = (function () {
   function get(key, seed) {
     const e = M[key];
     if (!e) return null;
-    // Deneme modunda çıktının soruları deneme deposundakilerle değişir (düzey etiketli ve bağlam temelli sorular).
+    // Deneme modunda, denenen çıktının soruları deneme deposundakilerle değişir.
     const d = api.DENEME ? D[key] : null;
     const o = { quiz: (d && d.quiz.length ? d.quiz : e.quiz || []).slice(), pairs: (e.pairs || []).slice(), groups: (e.groups || []).slice(), orders: (e.orders || []).slice(),
       acik: ((d && d.acik) || e.acik || []).filter(q => q && q.q),
