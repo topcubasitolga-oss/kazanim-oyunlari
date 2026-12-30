@@ -109,8 +109,8 @@ const B = { sinif: 2, ders: "Hayat Bilgisi", cikti: "Sağlıklı beslenmeyi aç�
   dogru(govde(uc, "eleVeriyor") && govde(uc, "eleVeriyor") === govde(oku("asistan.js"), "eleVeriyor"), "sunucudaki cevap denetimi asistan.js ile aynı");
   dogru(!/sk-ant-[A-Za-z0-9]/.test(uc), "sunucu dosyasında anahtar yazılı değil");
   const istekler = []; let model = () => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "Sence hangisi sütten yapılır?" }], stop_reason: "end_turn" }) });
-  const env = { ANTHROPIC_API_KEY: "sahte-anahtar" }; let isle = null;
-  const k2 = vm.createContext({ Deno: { env: { get: a => env[a] }, serve: f => { isle = f; } }, fetch: async (u, o) => { istekler.push({ u, o }); return model(JSON.parse(o.body)); }, Response, console: { error() {} }, Map, Date, JSON, Math, Number, String, Array, RegExp, Error, ReadableStream, TextEncoder, TextDecoder });
+  const env = { ANTHROPIC_API_KEY: "sahte-anahtar" }; let isle = null; const onBaglanti = [];
+  const k2 = vm.createContext({ Deno: { env: { get: a => env[a] }, serve: f => { isle = f; } }, fetch: async (u, o) => { if (!o || !o.body) { onBaglanti.push(u); return { ok: true, status: 200, body: null, arrayBuffer: async () => new ArrayBuffer(0) }; } istekler.push({ u, o }); return model(JSON.parse(o.body)); }, Response, console: { error() {} }, Map, Date, JSON, Math, Number, String, Array, RegExp, Error, ReadableStream, TextEncoder, TextDecoder, Promise, setTimeout });
   vm.runInContext(uc, k2);
   const SITE = "https://topcubasitolga-oss.github.io";
   const iste = (govde, o) => isle(new Request("https://sunucu.example/asistan", Object.assign({ method: "POST", headers: Object.assign({ origin: SITE, "content-type": "application/json", "x-forwarded-for": "10.0.0." + (say % 200) }, (o && o.headers) || {}), body: govde == null ? undefined : JSON.stringify(govde) }, o && o.method ? { method: o.method } : {})));
@@ -125,6 +125,8 @@ const B = { sinif: 2, ders: "Hayat Bilgisi", cikti: "Sağlıklı beslenmeyi aç�
   dogru((await iste(null, { method: "OPTIONS" })).status === 204 && (await iste(null, { method: "PUT" })).status === 405, "ön istek ve yanlış yöntem");
   r = await iste(null, { method: "GET" }); j = await r.json();
   dogru(r.status === 200 && j.hazir === true && j.model === "claude-haiku-5-5" && !JSON.stringify(j).includes("sahte-anahtar"), "GET durum bildirir, anahtarı söylemez");
+  dogru(onBaglanti.length === 1 && /^https:\/\/api\.anthropic\.com\/v1\/models/.test(onBaglanti[0]) && (await iste(null, { method: "GET", headers: { origin: "https://baska.example" } })).status === 200 && onBaglanti.length === 1
+    && (await iste(null, { method: "GET" })).status === 200 && (await iste(null, { method: "GET" })).status === 200 && onBaglanti.length === 1, "GET ısınmada modele giden bağlantıyı önceden kurar (soru sormadan); başka siteden gelen istekte kurmaz, art arda gelen ısınmalarda yinelemez");
   dogru((await iste({ baglam: Object.assign({}, B, { dogru: "Su" }), mesajlar: M })).status === 400, "doğru cevap seçeneklerde yoksa reddedilir");
   dogru((await iste({ baglam: B, mesajlar: [{ rol: "tavus", metin: "a" }] })).status === 400 && (await iste({ baglam: B, mesajlar: [] })).status === 400 && (await iste({ baglam: B, mesajlar: Array.from({ length: 25 }, (x, i) => ({ rol: i % 2 ? "tavus" : "ben", metin: "a" })) })).status === 400, "bozuk ya da çok uzun konuşma reddedilir");
   const once = istekler.length; model = () => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "Bence Ayran." }] }) });
@@ -193,6 +195,12 @@ const B = { sinif: 2, ders: "Hayat Bilgisi", cikti: "Sağlıklı beslenmeyi aç�
   model = () => ({ ok: false, status: 529, json: async () => ({}) });
   ol = await olaylar(await iste({ baglam: B, mesajlar: M, akis: true }, { headers: { "x-forwarded-for": "10.2.0.5" } }));
   dogru(ol.length === 1 && ol[0].hata === "model" && ol[0].durum === 529, "akış: model hatası hata olayıyla bildirilir");
+  // emoji sunucuda da atılır (akışlı ve akışsız yolda); yalnız emojiden oluşan kuyruk boş parça olarak gönderilmez
+  model = g => g.stream ? modelAkisi("Harika bir soru! 🌟 Sence yıldızlar neden parlar? 🤔✨", 5) : { ok: true, json: async () => ({ content: [{ type: "text", text: "Aferin! 👏 Sence hangisi sütten yapılır? 🥛" }] }) };
+  ol = await olaylar(await iste({ baglam: MERAK, mesajlar: MS, akis: true }, { headers: { "x-forwarded-for": "10.2.0.7" } }));
+  r = await iste({ baglam: B, mesajlar: M }, { headers: { "x-forwarded-for": "10.2.0.8" } }); j = await r.json();
+  dogru(ol.length >= 2 && ol.slice(0, -1).every(x => x.p && x.p.trim() && !/\p{Extended_Pictographic}/u.test(x.p)) && ol[ol.length - 1].bitti === true && ol[ol.length - 1].yanit === "Harika bir soru! Sence yıldızlar neden parlar?" && ol.slice(0, -1).map(x => x.p).join(" ") === ol[ol.length - 1].yanit
+    && j.yanit === "Aferin! Sence hangisi sütten yapılır?", "emoji sunucuda da atılır (akışlı ve akışsız), boş parça gönderilmez: " + JSON.stringify(ol.map(x => x.p || x.yanit)) + " | " + JSON.stringify(j.yanit));
   // ses tanımanın öbür tahminleri modele not olarak gider; ön istek önbelleğe alınır
   ak = istekler.length; model = g => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "Sence hangisi sütten yapılır?" }] }) });
   await iste({ baglam: B, mesajlar: [{ rol: "ben", metin: "hangi si süt" }], duyulan: ["hangisi süt", "hangi si süt", "hangisi sütten", "dördüncü"] }, { headers: { "x-forwarded-for": "10.2.0.6" } });

@@ -17,7 +17,8 @@
      IZINLI_KAYNAK      virgülle ayrılmış site adresleri; varsayılan https://topcubasitolga-oss.github.io
      GUNLUK_SINIR       bir günde yanıtlanacak en çok istek; varsayılan 3000
    Sınırlar: bir adresten dakikada DAKIKADA istek; günde GUNLUK istek; soru başına EN_COK_MESAJ öğrenci mesajı; mesaj EN_UZUN karakter; yanıt YANIT_BELIRTEC belirteç.
-   GET isteği durum bildirir: { hazir: anahtar girilmiş mi, model }. Gizli bir şey söylemez.
+   GET isteği durum bildirir: { hazir: anahtar girilmiş mi, model }. Gizli bir şey söylemez. Site bunu ısınma için de kullanır (pencere açılınca):
+   uç uyanır, modele giden bağlantı önceden kurulur.
    Bu sayaçlar sunucu yeniden başlayınca sıfırlanır: asıl harcama sınırını Anthropic Console'dan koy.
    Akış (istekte akis: true): yanıt, model yazdıkça parça parça gönderilir (text/event-stream; her satır "data: {...}"):
      { p: "..." }                 bir parça: ilki ilk virgülde (sesli yanıt çabuk başlasın), sonrakiler cümle sonunda çıkar
@@ -40,6 +41,7 @@ const HAZIR_MERAK = "Bunu şimdi yanıtlayamadım. Sorunu başka sözlerle yenid
 const yenidenNotu = b => b && b.mod === "merak" ? "(Sistem notu: az önceki yanıtın boş geldi. Öğrencinin son mesajını kısa ve yaşına uygun biçimde yanıtla.)" : "(Sistem notu: az önceki yanıtın doğru cevabı ele veriyordu. Cevabı ve seçeneklerin yazısını hiç anmadan, tek bir yönlendirici soru sor.)";
 const hazirIpucu = (n, b) => b && b.mod === "merak" ? HAZIR_MERAK : HAZIR_IPUCU[Math.max(0, n - 1) % HAZIR_IPUCU.length];
 const sayac = new Map();   // adres -> son bir dakikadaki istek zamanları
+let sonOn = 0;   // modele son ön bağlantının zamanı (ısınma isteği ne kadar sık gelirse gelsin 30 saniyede en çok bir kez kurulur)
 
 function kural(b) {
   const ben = "Adın Bilge. İlkokul öğrencilerine yardım eden, bilgili, sabırlı ve güler yüzlü bir baykuşsun. " + (b.sinif || 2) + ". sınıf öğrencisiyle (6-10 yaş) konuşuyorsun. Bir yapay zekâsın; sorulursa bunu açıkça söyle.";
@@ -84,7 +86,7 @@ function kural(b) {
     "Doğru cevap: " + b.dogru
   ]).filter(Boolean).join("\n");
 }
-const duz = s => String(s == null ? "" : s).replace(/[*_#`>]+/g, "").replace(/\s+/g, " ").trim().slice(0, 420);
+const duz = s => String(s == null ? "" : s).replace(/[*_#`>]+/g, "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s+/g, " ").trim().slice(0, 420);
 const kucuk = s => String(s).toLocaleLowerCase("tr");
 const kacis = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function eleVeriyor(yanit, dogru, ogrenciYazdi) {
@@ -215,7 +217,19 @@ function duyulanAl(d, asil) {
 async function isle(req) {
   const kaynak = req.headers.get("origin") || "", izinli = IZINLI.includes(kaynak) ? kaynak : "";
   if (req.method === "OPTIONS") return izinli ? yanit(204, {}, izinli) : yanit(403, { hata: "kaynak" });
-  if (req.method === "GET") return yanit(200, { hazir: !!anahtar(), model: MODEL }, izinli);
+  if (req.method === "GET") {
+    // Isınma: site, asistan penceresi açılınca bu isteği yollar. Uç uyanır; modele giden bağlantı da önceden kurulur (ilk soruda bağlantının
+    // kurulması beklenmesin). Modele soru sorulmaz, belirteç harcanmaz; en çok 1,5 sn beklenir. Yalnızca siteden gelen istekte ve 30 saniyede
+    // en çok bir kez yapılır: ısınma isteğini art arda yollayan biri, anahtarla dışarıya istek yağdıramaz.
+    if (izinli && anahtar() && Date.now() - sonOn > 30000) {
+      sonOn = Date.now();
+      try {
+        const on = fetch("https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": anahtar(), "anthropic-version": SURUM } }).then(r => r.arrayBuffer()).then(() => {}, () => {});
+        await Promise.race([on, new Promise(r => setTimeout(r, 1500))]);
+      } catch (e) {}
+    }
+    return yanit(200, { hazir: !!anahtar(), model: MODEL }, izinli);
+  }
   if (!izinli) return yanit(403, { hata: "kaynak" });
   if (req.method !== "POST") return yanit(405, { hata: "yöntem" }, izinli);
   if (!anahtar()) return yanit(503, { hata: "anahtar yok" }, izinli);
