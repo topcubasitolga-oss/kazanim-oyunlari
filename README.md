@@ -58,9 +58,9 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `icerik/deneme.js` | Denenen içerik: yalnızca deneme modunda (`?deneme`) havuza katılır; onaylanınca dersin dosyasına taşınır. Şu an boş |
 | `data*.js` | 1. sınıf pilot havuzları (Hayat Bilgisi Ben ve Okulum, Matematik 1. ve 4. tema) |
 | `app.js`, `style.css` | Uygulama ve görünüm (renk, yazı, hareket belirteçleri `style.css` başında) |
-| `sinif.js` | Sınıf modunun verisi ve hesapları (deneme): sınıf, öğrenci, gönderilen bölüm, sonuç, puan, rozet, sıralama, raporlar. Ekran çizmez; Node'da denenir |
+| `sinif.js` | Sınıf modunun verisi ve hesapları: sınıf, öğrenci, gönderilen bölüm, sonuç, puan, rozet, sıralama, raporlar. Ekran çizmez; Node'da denenir |
 | `sinif-ekran.js` | Sınıf modunun ekranları: öğretmen paneli, okul paneli, öğrenci girişi ve sayfası, oyun sonu kazanç kartı |
-| `asistan.js` | Bilge Baykuş yapay zekâ asistanının kuralları, taşıyıcısı, sitedeki mikrofon ve ses bağlantısı, korumaları (deneme). Penceresini `app.js` çizer |
+| `asistan.js` | Bilge Baykuş yapay zekâ asistanının kuralları, taşıyıcısı, sitedeki mikrofon ve ses bağlantısı, korumaları (yalnızca deneme adresinde açık). Penceresini `app.js` çizer |
 | `kaynak/asistan/` | Asistanın sunucu ucu (`index.ts`): Supabase'de yayında. API anahtarı yalnızca o sunucuda durur |
 | `kaynak/sinif/tablolar.sql` | Sınıf modunun sunucu sürümü için tablo ve erişim kuralı taslağı (uygulanmadı) |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
@@ -71,12 +71,12 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `ses.js`, `ses/` | Hazır seslendirme: `ses/p/<paket>.mp3` sesler, `ses/i/<tema>.json` dizinler; yeni sesin paketleri `ses/p/c-*.mp3`, dizini `ses/i/c.json`. Yeni sesle okunan dersler `ses.js` içindeki `SES_C` listesindedir |
 | `emoji.js`, `img/e/` | Emojilerin yerine gösterilen 3B çizimler |
 | `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
-| `img/k2/` | Yeni karakter kareleri (deneme): tüylü, gerçek gözlü sekiz karakter, aynı 202×300 tuvalde ve aynı adlarla. Deneme modunda `img/k/` yerine bunlar kullanılır (`app.js`: `kisiSrc`); onaylanınca `img/k/`nin yerine geçecek. Tavus şimdilik eski kareleriyle durur |
-| `tools/kisi_karesi.py` | Yeni karakter çizimlerini ortak ölçek ve ortak taban hizasıyla `img/k2/` karelerine çevirir |
-| `img/a/` | Yeni kapaktaki sıra (deneme): Bilge Baykuş ve sekiz arkadaşı, saydam zeminli, kırpılmış; her biri iki boyda (`<ad>.webp`, `<ad>-k.webp`). `app.js`: `KAPAK_SIRA`, `kapakSira` |
+| `tools/kisi_karesi.py` | Karakter çizimlerini ortak ölçek ve ortak taban hizasıyla `img/k/` karelerine çevirir (sekiz oyuncu karakteri ve Bilge Baykuş; 202×300, `ad.webp` duruş, `ad_z.webp` sevinç) |
+| `img/a/` | Kapaktaki sıra: Bilge Baykuş ve sekiz arkadaşı, saydam zeminli, kırpılmış; her biri iki boyda (`<ad>.webp`, `<ad>-k.webp`). `app.js`: `KAPAK_SIRA`, `kapakSira` |
 | `tools/kapak_karesi.py` | Karakter çizimlerini kırpıp `img/a/` resimlerine çevirir: `python tools/kapak_karesi.py <çizim klasörü>` |
 | `tools/bilge_karesi.py` | Bilge Baykuş çizimlerinden `img/b/bilge.webp` (tam boy) ve `img/b/yuz.webp` (yuvarlak yüz) resimlerini hazırlar |
-| `img/t/` | Tavus'un büyük çizimleri: ana sayfadaki on iki tüylü yelpaze (`menu.webp`), başlangıç ve bitiş kartları (`selam.webp`, `sevinc.webp`), yüz (`yuz.webp`), site simgeleri |
+| `img/b/` | Bilge Baykuş'un resimleri: yuvarlak yüz (`yuz.webp`), tam boy (`bilge.webp`), site simgeleri (`simge-64.png`, `simge-180.png`), paylaşım resmi (`paylasim.jpg`) |
+| `tools/paylasim_resmi.py` | Paylaşım resmini ve site simgelerini üretir: `python3 tools/paylasim_resmi.py <çizim klasörü>` (yerel sunucu açıkken) |
 | `img/o/` | Şablon resimleri: on yedi şablonun kil nesnelerle kurulmuş 3B resmi (`<oyun>.webp` 640×400, `<oyun>-320.webp` 320×200); oyun kartında, şablon rafında ve oyun içi listede kullanılır |
 | `img/r/` | Rozetler: on iki rozetin 3B resmi (`<rozet>.webp` 256 piksel, `<rozet>-128.webp`) |
 | `tools/sinif_testi.js` | Sınıf modunun hesaplarını dener: `node tools/sinif_testi.js` |
@@ -123,7 +123,7 @@ Oyunlardaki bütün cümleler (arayüz, oyun tanıtımları, sorular, seçenekle
 
 ## Görseller
 
-Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve dokuz karakter Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Sitenin kahramanı Tavus da aynı yolla çizildi; ana sayfadaki yelpazede her tüyün gözünde bir ders durur. Şablonların resmi (oyun kartları, şablon rafı) kil nesneler olarak aynı yolla modellendi (`kaynak/3b/ko3.py`). Yazı ailesi Lexend'dir (SIL OFL; lisans `kaynak/yazi/` altında), Türkçe harfler ve matematik işaretleriyle alt küme olarak `style.css` içine gömülüdür; site dışarıdan yazı tipi yüklemez.
+Oyun arka planları (sınıf, gökyüzü, bahçe, masa, yarışma sahnesi), dağ, kürsü ve karakterler Blender'da kodla modellenip çizildi (Cycles); kaynak betikler `kaynak/3b/` altındadır. Sitenin kahramanı Bilge Baykuş'tur (gözlüklü, mezuniyet kepli, atkılı baykuş); sekiz arkadaşı (aslan, panda, kurbağa, fil, penguen, tilki, tavşan, baykuş) oyunlardaki oyuncu karakterleridir. Bilge kapakta karşılar, başlangıç ve bitiş kartlarında, Zirve Yarışması'nın "Bilge'ye sor" jokerinde ve Labirent'te görünür. 30 Aralık 2026'ya kadar kahraman Tavus'tu; o tarihte kaldırıldı. Şablonların resmi (oyun kartları, şablon rafı) kil nesneler olarak aynı yolla modellendi (`kaynak/3b/ko3.py`). Yazı ailesi Lexend'dir (SIL OFL; lisans `kaynak/yazi/` altında), Türkçe harfler ve matematik işaretleriyle alt küme olarak `style.css` içine gömülüdür; site dışarıdan yazı tipi yüklemez.
 
 Emojiler oyun içinde 3B çizimlerle gösterilir: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 3D (MIT lisansı), bayraklar [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0). Aile ve arkadaş görselleri Fluent kişi çizimlerinden birleştirildi. Lisans metni: `img/e/LICENSE-fluentui-emoji.txt`.
 
@@ -135,7 +135,7 @@ Renk, yazı, köşe, gölge ve hareket değerleri `style.css` başındaki belirt
 - **Yazı:** tek aile (Lexend). Başlıklarda `text-wrap: balance` ve hafif sıkı harf aralığı; en küçük yazı 12 piksel; küçük etiketlerde büyük harf ve açık harf aralığı kullanılmaz.
 - **Yerleşim:** kart içinde kart yok; bölümler boşluk ve zemin tonuyla ayrılır. Sayfa 320-1920 piksel arasında yatayda kaymaz; düğme etiketleri kırılmaz; dokunma hedefleri en az 44 piksel.
 - **Şablon resimleri:** saydam zeminli 8:5 3B çizim; zemin tonu ders pastellerinden gelir (`app.js` içinde `TON`) ve yan yana gelen kartlarda yinelenmez. Oyun kartında resim kartın üstünü boydan boya kaplar ve nesnenin tepesi karttan taşar; rafta ve oyun içi listede zemine sığar. Resimlerde iskambil, zar ve para görüntüsü kullanılmaz.
-- **Hareket:** yalnızca `translate`, `scale`, `opacity`; giriş ve basış `--yum` eğrisiyle, yaylanma (`--yay`) yalnızca Tavus'ta ve tüylerde. `transition: all` yazılmaz. Hareket azaltma ayarı açıksa açılış canlandırması oynamaz.
+- **Hareket:** yalnızca `translate`, `scale`, `opacity`; giriş ve basış `--yum` eğrisiyle, yaylanma (`--yay`) yalnızca karakterlerde. `transition: all` yazılmaz. Hareket azaltma ayarı açıksa açılış canlandırması oynamaz.
 - **Durumlar:** her düğmede basış, klavye odağı (anında beliren halka) ve gerekiyorsa seçili durum bulunur; fareyle gezinmede tek işaret verilir (öğe hafifçe kalkar).
 - **Metin:** başlık üstüne küçük etiket konmaz; bilgiler orta noktayla (A · B) zincirlenmez; düğme yaptığı işi söyler; boş durum ne olduğunu ve ne yapılacağını yazar.
 - **Erişim:** yazı ve zemin arasında en az 4,5:1 (iri yazı ve simgede 3:1) karşıtlık; süs görsellerinde boş `alt`.
@@ -182,9 +182,9 @@ Yeni bir dersin etiketli soruları ya da yeni bir soru türü herkese açılmada
 - Onaylanan içerik dersin kendi dosyasına taşınır: çıktının `q` satırları kalkar, yerine denenen satırlar gelir; taşımadan önce ve sonra havuzlar karşılaştırılır. 2. sınıf Hayat Bilgisi 29 Aralık 2026'da böyle taşındı.
 - Denetim ve test: `node tools/check.js` denenen içeriği ayrıca özetler (yeni yazılan sorularda olumsuz kök uyarısı da verir); `python3 tools/oyun_testi.py --sorgu deneme --sec b --anahtar <çıktı>`.
 
-## Sınıf modu (deneme)
+## Sınıf modu
 
-Yalnızca deneme modunda (`?deneme`) açıktır; sıradan ziyaretçi hiçbir parçasını görmez, hiçbir sonuç yazılmaz.
+30 Aralık 2026'dan beri herkese açıktır (öncesinde yalnızca `?deneme` ile açılıyordu). Deneme sürümüdür: kayıtlar yalnızca o cihazda durur; ekranlar bunu söyler.
 
 - **Öğretmen** (`#/ogretmen`): sınıf açar, öğrenci adlarını yazar, altı karakterlik sınıf kodunu paylaşır. Bir öğrenme çıktısını bütün sınıfa ya da tek öğrenciye, isterse son günü, şablonu ve soru türüyle gönderir; kapatır, yeniden açar. "Yalnızca gönderdiğim bölümler açık olsun" derse öğrenciler başka bölüme giremez.
 - **Rapor**: öğrenme eksikleri (sınıf oranı yüzde 60'ın altında kalan ya da öğrencilerin dörtte biri zorlanan çıktılar), çıktılara ve öğrencilere göre durum, soru türüne göre doğruluk, son 14 gün, çizelge ve CSV. Durum renkleri hep yazıyla birlikte verilir.
@@ -194,9 +194,11 @@ Yalnızca deneme modunda (`?deneme`) açıktır; sıradan ziyaretçi hiçbir par
 - **Veri**: bu sürümde kayıtlar yalnızca o cihazda durur (tarayıcı deposu, `ko-sinif`); öğrenciden öğretmenin yazdığı addan başka bilgi alınmaz. Cihazlar arası çalışma için sunucu gerekir; tablo taslağı `kaynak/sinif/tablolar.sql` içindedir.
 - "Örnek sınıfı yükle" altı sınıflı uydurma bir okul kurar (raporları dolu görmek için); "Örnek veriyi sil" geri alır.
 
-## Yeni ana sayfa düzeni ve tanıtım sayfası (deneme)
+## Ana sayfa ve tanıtım sayfası
 
-Deneme modunda ana sayfa geniş ekranda kenar boşluklarını kullanır, tüylerin yanında ders adları hep görünür, giriş cümlesi sitenin ne olduğunu söyler. `#/tanitim` sayfası siteyi tanıtır (üç adım, şablonlar, kimler için, sınıf modu, asistan); deneme modunda ilk girişte kendiliğinden açılır. Kurallar `style.css` içinde `.yeni-ev` altındadır; herkese açmak için `app.js` içindeki `YENI_EV` koşulu kaldırılır.
+30 Aralık 2026'da yenilendi ve herkese açıldı; eski kapak (Tavus'un tüy yelpazesi) kaldırıldı. Kapakta başlık, arama ve sınıf düğmeleri ortadadır; altında Bilge Baykuş ve sekiz arkadaşı krem tepede yan yana durur. Dersler kapağın altındaki kartlardadır. `#/tanitim` sayfası siteyi tanıtır (üç adım, şablonlar, kimler için, sınıf modu); ilk girişte kendiliğinden açılır. Geniş ekran kuralları `style.css` içinde `.yeni-ev` altındadır (kökte bu sınıf artık hep vardır).
+
+Yapay zekâ asistanı (Bilge'ye sor: kapağın altındaki soru kutusu, üst çubuktaki düğme, soru ekranındaki düğme, tanıtımdaki bölüm) yalnızca deneme adresinde (`?deneme`) görünür: `app.js` içindeki `ASISTAN_ACIK`. Çocukların soruları bir yapay zekâ hizmetine gittiği için, aydınlatma metni ve veli onayı kararı verilince herkese açılacak.
 
 ## Bilge Baykuş: yapay zekâ asistanı (deneme)
 

@@ -10,7 +10,7 @@ Bakılanlar:
   karşıtlık : yazı ile zemini arasında 4,5:1 (iri yazıda ve yıldız simgelerinde 3:1) altında kalan çiftler (resim üstündeki yazılar atlanır)
   dokunma   : 768 piksele kadar olan pencerelerde 44 pikselden küçük düğme ve bağlantı
   kırılan   : etiketi iki satıra düşen düğme
-  kapak     : 1280x800 pencerede başlık, arama, sınıf düğmeleri ve Tavus kaydırmadan görünüyor mu
+  kapak     : 1280x800 pencerede başlık, arama, sınıf düğmeleri ve karakterlerin başı kaydırmadan görünüyor mu
 Çıkış kodu kusur varsa 1 olur."""
 import argparse
 import asyncio
@@ -68,6 +68,7 @@ async def main():
         for gen in [int(x) for x in a.gen.split(',')]:
             yuk = 800 if gen >= 1024 else 844
             pg = await b.new_page(viewport={'width': gen, 'height': yuk})
+            await pg.add_init_script("try { localStorage.setItem('ko-tanitim', '1') } catch (e) {}")   # ilk girişteki tanıtım sayfası açılmasın: ana sayfa denetlenir
             hata = []
             pg.on('pageerror', lambda e: hata.append(str(e)[:160]))
             sayfalar = [('ana sayfa', ''), ('seçim', '#/' + a.yol.replace('@', '%40')), ('arama', '?ara')]
@@ -78,7 +79,7 @@ async def main():
                     await pg.fill('#q', 'kesir'); await pg.wait_for_timeout(300)
                 r = await pg.evaluate(JS, gen)
                 if adi == 'ana sayfa' and gen == 1280:
-                    k = await pg.evaluate("""() => ['.kapak h1', '.arama', '.siniflar', '.kuyruk-oran'].map(s => [s, Math.round(document.querySelector(s).getBoundingClientRect().bottom)])""")
+                    k = await pg.evaluate("""() => ['.kapak h1', '.arama', '.siniflar', '.ark-balon'].map(s => [s, Math.round(document.querySelector(s).getBoundingClientRect().bottom)])""")
                     r['kapak'] = [s + ' alt ' + str(alt) for s, alt in k if alt > 800]
                 yaz(gen, adi, r); toplam += sum(len(v) for v in r.values())
             # oyun ekranı: başlangıç kartı ve ilk soru

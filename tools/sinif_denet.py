@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Sınıf modunu tarayıcıda uçtan uca dener (deneme modu, ?deneme):
+"""Sınıf modunu tarayıcıda uçtan uca dener (herkese açık adreste; 30 Aralık 2026'ya kadar yalnızca ?deneme ile açılıyordu):
     python3 tools/sinif_denet.py [adres] [--gen 390] [--cek klasör]
 Yerel sunucu gerekir: python3 -m http.server 8765 --bind 127.0.0.1   (varsayılan adres http://127.0.0.1:8765)
 
 Akış: öğretmen sınıf açar, öğrenci ekler, bölümü sınıfa ve tek öğrenciye gönderir; öğrenci sınıf koduyla girer, oyunu bitirir,
-puan ve rozet kazanır; rapor, sıralama, kilit, okul paneli ve örnek veri denetlenir; en sonda olağan modda (adreste ?deneme yokken)
-sınıf modundan hiçbir iz görünmediğine bakılır. Hesapların kendisi tools/sinif_testi.js ile denenir."""
+puan ve rozet kazanır; rapor, sıralama, kilit, okul paneli ve örnek veri denetlenir; en sonda yapay zekâ asistanının
+bu adreste kapalı olduğuna (yalnızca ?deneme ile açılır) bakılır. Hesapların kendisi tools/sinif_testi.js ile denenir."""
 import json, sys
 from playwright.sync_api import sync_playwright
 
@@ -44,7 +44,7 @@ with sync_playwright() as pw:
             p.wait_for_timeout(250); p.screenshot(path=f"{CEK}/{ad}_{GEN}.png", full_page=True)
 
     def git(yol):
-        p.goto(KOK + "/?deneme#/" + yol); p.reload(); p.wait_for_timeout(250)
+        p.goto(KOK + "/#/" + yol); p.reload(); p.wait_for_timeout(250)
 
     # 1 Öğretmen sınıf açar
     git("ogretmen")
@@ -164,18 +164,11 @@ with sync_playwright() as pw:
     p.get_by_role("button", name="Örnek veriyi sil").click(); p.get_by_role("button", name="Evet, sil").click(); p.wait_for_timeout(250)
     v = veri()
     dogru(len(v["sinif"]) == 1 and len(v["kurum"]) == 1 and len(v["sonuc"]) == 1 and len(v["ogrenci"]) == 3, "örnek veri silinir, gerçek kayıtlar kalır")
-    # 10 Olağan mod: sınıf modundan iz yok (oturum ve kayıtlar cihazda dursa bile)
-    p.goto(KOK + "/#/ogretmen"); p.reload(); p.wait_for_timeout(300)
-    dogru(p.evaluate("SINIF.ACIK") is False and p.locator(".ustdug, .ustkisi, .ogrbant").count() == 0 and "Öğrenme çıktısını seç" in yazi("h1"), "olağan modda sınıf modu kapalı, ana sayfa açılır")
-    p.goto(KOK + "/#/2/hayat/2/" + key); p.reload(); p.wait_for_timeout(300)
-    dogru(p.locator(".gonder").count() == 0 and p.locator("#games .oyunkart").count() > 3, "olağan modda gönder kutusu yok, oyunlar açık")
-    p.locator("#games .oyunkart.test").click(); p.get_by_role("button", name="Başla").click()
-    for _ in range(80):
-        if p.locator(".end").count(): break
-        o = p.locator(".opts .opt:not(.bad):not(.ok):not([disabled])")
-        if o.count(): o.first.click()
-        p.wait_for_timeout(160)
-    dogru(p.locator(".end").count() == 1 and p.locator(".kazanc").count() == 0 and len(veri()["sonuc"]) == 1, "olağan modda oyun sonucu sınıf kaydına yazılmaz")
+    # 10 Sınıf modu herkese açık (bütün akış ?deneme olmadan koştu); yapay zekâ asistanı bu adreste kapalı, deneme adresinde açık
+    p.goto(KOK + "/#/"); p.reload(); p.wait_for_timeout(300)
+    dogru(p.evaluate("SINIF.ACIK") is True and p.locator(".ustdug, .ustkisi").count() == 1 and p.locator(".bilgedug, .bilgesor").count() == 0, "herkese açık adreste sınıf modu açık, asistan kapalı")
+    p.goto(KOK + "/?deneme#/"); p.wait_for_timeout(400)
+    dogru(p.evaluate("SINIF.ACIK") is True and p.locator(".ustdug, .ustkisi").count() == 1, "deneme adresinde sınıf modu aynı kayıtlarla açık")
     dogru(not js, "sayfa hatası yok: " + " | ".join(js[:3]))
     b.close()
 print((str(len(hatalar)) + " hata, " if hatalar else "sınıf modu (tarayıcı, " + str(GEN) + " px): sorun yok, ") + str(say[0]) + " denetim")

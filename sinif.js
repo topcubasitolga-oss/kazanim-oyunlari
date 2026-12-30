@@ -1,6 +1,6 @@
 /* Sınıf modu: veri ve hesaplar. Ekranlar sinif-ekran.js içindedir; bu dosya sayfaya dokunmaz, Node'da da çalışır (tools/sinif_testi.js).
 
-   Şimdilik deneme modundadır (adreste ?deneme) ve kayıtlar yalnızca bu cihazda durur (localStorage "ko-sinif").
+   30 Aralık 2026'dan beri herkese açıktır; kayıtlar şimdilik yalnızca bu cihazda durur (localStorage "ko-sinif").
    Sunucuya geçildiğinde aynı kayıt biçimi tablolara taşınır (kaynak/sinif/tablolar.sql); buradaki depo o zaman cihazın
    önbelleği olur: ekran hep buradan okur, yazılanlar sıraya girip sunucuya gönderilir.
 
@@ -25,7 +25,7 @@ const SINIF = (function () {
   "use strict";
   const ANAHTAR = "ko-sinif", OTURUM = "ko-ogr";
   const IYI = 0.8, ORTA = 0.5, EKSIK = 0.6, AZ = 5, SON = 3, GUN = 864e5, EN_COK = 50;
-  const KISILER = ["tavus", "aslan", "panda", "kurbaga", "fil", "penguen", "tilki", "tavsan", "baykus"];
+  const KISILER = ["aslan", "panda", "kurbaga", "fil", "penguen", "tilki", "tavsan", "baykus"];
   // Sınıf kodu: üç ünsüz harf, üç rakam (ör. KTR 482). Ünlü yok: kod bir sözcüğe benzemez; 0, 1, I, O yok: karışmaz.
   const HARF = "BCDFGHKLMNPRSTVYZ", RAKAM = "23456789", YASAK = ["PKK", "YPG", "KKK", "DHK", "SKM", "SKT", "SKS"];
 
@@ -465,8 +465,8 @@ const SINIF = (function () {
 
   oku();
   return {
-    // Deneme modunda açılır (kayit.js: BANK.DENEME); araçlar SINIF.ACIK = true yazarak açar.
-    ACIK: typeof BANK !== "undefined" && !!BANK.DENEME, ROZET, KISILER, IYI, ORTA, EKSIK, AZ, SON, EN_COK,
+    // 30 Aralık 2026'da herkese açıldı (öncesinde yalnızca deneme adresinde açıktı). Kayıtlar yine yalnızca cihazda durur.
+    ACIK: true, ROZET, KISILER, IYI, ORTA, EKSIK, AZ, SON, EN_COK,
     kodDuz, kodYaz, durum, gunAd,
     kurumlar: () => V.kurum.slice(), kurum: id => bul("kurum", id), kurumAc, kurumSil,
     siniflar: () => V.sinif.slice(), sinif: id => bul("sinif", id), sinifKod: k => V.sinif.find(s => s.kod === kodDuz(k)) || null,

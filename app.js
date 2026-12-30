@@ -275,7 +275,6 @@
      karakterler img/k altındadır (ad.webp: duruş, ad_z.webp: sevinç). Arka planlar style.css içinden çağrılır. */
   const ui = s => s;   // sabit arayüz cümlesi: tools/ses_topla.js bu çağrıları da toplar, cümle sonradan sayUI ile okunur
   const KISI = [
-    { id: "tavus", ad: "Tavus", sira: ui("Sıra Tavus'ta."), bir: ui("Birinci Tavus!") },
     { id: "aslan", ad: "Aslan", sira: ui("Sıra Aslan'da."), bir: ui("Birinci Aslan!") },
     { id: "panda", ad: "Panda", sira: ui("Sıra Panda'da."), bir: ui("Birinci Panda!") },
     { id: "kurbaga", ad: "Kurbağa", sira: ui("Sıra Kurbağa'da."), bir: ui("Birinci Kurbağa!") },
@@ -285,14 +284,14 @@
     { id: "tavsan", ad: "Tavşan", sira: ui("Sıra Tavşan'da."), bir: ui("Birinci Tavşan!") },
     { id: "baykus", ad: "Baykuş", sira: ui("Sıra Baykuş'ta."), bir: ui("Birinci Baykuş!") }
   ];
-  // Deneme modunda yeni (tüylü) karakter kareleri kullanılır: img/k2. Onaylanınca img/k'nin yerine geçecek.
-  const kisiSrc = (id, sevinc) => (BANK.DENEME ? "img/k2/" : "img/k/") + id + (sevinc ? "_z" : "") + ".webp";
+  // Karakter kareleri img/k altındadır: sekiz oyuncu karakteri ve sunucu Bilge Baykuş ("bilge"). Eski kayıtlardaki "tavus" baykuşla gösterilir.
+  const kisiSrc = (id, sevinc) => "img/k/" + (id === "tavus" ? "baykus" : id) + (sevinc ? "_z" : "") + ".webp";
   const kisiImg = (id, sevinc, cls) => h("img" + (cls ? "." + cls : ""), { src: kisiSrc(id, sevinc), alt: "", draggable: "false", decoding: "async" });
   const SAHNE_RESMI = { zirve: ["gok", "dag"], yarisma: ["salon", "kursu"], test: ["sinif"], kutu: ["sinif"], dy: ["sinif"], bul: ["sinif"], cark: ["sinif"], balon: ["gok"], meyve: ["gok"],
     kostebek: ["bahce"], grup: ["bahce"], sirala: ["bahce"], labirent: ["bahce"], esle: ["masa"], hafiza: ["masa"], kart: ["masa"], anlat: ["sinif"] };
   const yuklu = new Set();
   function onYukle(list) { list.forEach(u => { if (!yuklu.has(u)) { yuklu.add(u); const im = new Image(); im.decoding = "async"; im.src = u; } }); }
-  /* Yeni kapak (deneme): Bilge Baykuş ve arkadaşları krem tepede yan yana durur, ortada Bilge karşılar.
+  /* Kapak: Bilge Baykuş ve arkadaşları krem tepede yan yana durur, ortada Bilge karşılar.
      Liste: [dosya, genişlik, yükseklik, sıradaki pay, dar ekranda gizlenir]. Resimler img/a altındadır (tools/kapak_karesi.py); "-k" yarı boydur. */
   const KAPAK_SIRA = [["aslan", 404, 527, 13.1, 1], ["fil_z", 374, 444, 12.1, 1], ["tilki", 401, 502, 13, 0], ["panda_z", 337, 470, 10.9, 0], ["bilge", 314, 501, 14.3, 0],
     ["tavsan_z", 337, 578, 10.9, 0], ["penguen", 306, 470, 9.9, 0], ["kurbaga_z", 330, 446, 10.7, 1], ["baykus", 314, 489, 10.2, 1]];
@@ -300,11 +299,11 @@
     ad === "bilge" && soz ? h("span.ark-balon", soz) : null,
     h("img", { src: "img/a/" + ad + ".webp", srcset: "img/a/" + ad + "-k.webp " + Math.round(w / 2) + "w, img/a/" + ad + ".webp " + w + "w", sizes: "(max-width: 640px) 26vw, 170px",
       alt: ad === "bilge" ? "Bilge Baykuş" : "", width: String(w), height: String(y), decoding: "async", loading: genis ? "lazy" : "eager", draggable: "false" }))));
-  const MASCOT = '<img alt="" src="' + kisiSrc("tavus") + '">';
-  // Maskot: oyuncunun karakteri verilirse onun karesi; verilmezse kuyruğunu açmış Tavus (başlangıçta selam, bitişte sevinç).
+  const MASCOT = '<img alt="" src="' + kisiSrc("bilge") + '">';
+  // Maskot: oyuncunun karakteri verilirse onun karesi; verilmezse Bilge Baykuş (başlangıçta selam, bitişte sevinç).
   function mascot(cls, pose) {
-    const d = h("div.mascot" + (cls ? "." + cls : "") + (pose ? "" : ".acik"), { "aria-hidden": "true" });
-    d.innerHTML = '<img alt="" src="' + (pose ? kisiSrc(pose, cls === "jump") : "img/t/" + (cls === "jump" ? "sevinc" : "selam") + ".webp") + '">';
+    const d = h("div.mascot" + (cls ? "." + cls : "") + (pose ? "" : ".bilge"), { "aria-hidden": "true" });
+    d.innerHTML = '<img alt="" src="' + kisiSrc(pose || "bilge", cls === "jump") + '">';
     return d;
   }
   // Şablon resimleri: kodla modellenmiş 3B nesneler (kaynak/3b/ko3.py), saydam zeminli 8:5 WebP. Zemin tonu burada, sayfada verilir.
@@ -348,16 +347,12 @@
     s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + SIMGE[ad] + "</svg>";
     return s;
   }
-  // Kuyruk çizimindeki on iki tüy gözünün yeri (resmin yüzdesi; kaynak/3b/ko_tavus.py "menu" çıktısı) ve derslerin tüy sırası.
-  const GOZ = [[8.62, 76.37], [8.6, 60.67], [12.04, 45.38], [18.49, 30.81], [28.55, 18.15], [42.31, 10.4], [57.69, 10.4], [71.45, 18.15], [81.51, 30.81], [87.96, 45.38], [91.4, 60.67], [91.38, 76.37]];
-  const TUY = [5, 6, 4, 7, 3, 8, 2, 9, 1, 10, 0, 11];
-  let kuyrukIlk = true;
-  /* Yeni ana sayfa düzeni (deneme modunda): geniş ekranda yan boşluklar kullanılır, tüylerdeki derslerin adı hep görünür,
-     ilk girişte tanıtım sayfası açılır. Onaylanınca bu koşul kaldırılır; stil tarafı kökteki "yeni-ev" sınıfına bağlıdır. */
-  const YENI_EV = BANK.DENEME;
-  if (YENI_EV) document.documentElement.classList.add("yeni-ev");
-  if (YENI_EV && typeof ASISTAN !== "undefined") ASISTAN.hazirla();
-  const KISA = { ihvd: "İnsan Hakları", dkab: "Din Kültürü", beden: "Beden Eğitimi", trafik: "Trafik" };
+  /* Arayüz 30 Aralık 2026'da yenilendi ve herkese açıldı: Bilge Baykuş ve arkadaşlarının kapağı, ilk girişteki tanıtım sayfası, sınıf modu.
+     Stil tarafı kökteki "yeni-ev" sınıfına bağlıdır. Yapay zekâ asistanı (Bilge'ye sor) şimdilik yalnızca deneme adresinde açıktır (?deneme):
+     çocukların soruları bir yapay zekâ hizmetine gittiği için, aydınlatma metni ve veli onayı kararı verilince herkese açılacak. */
+  document.documentElement.classList.add("yeni-ev");
+  const ASISTAN_ACIK = BANK.DENEME && typeof ASISTAN !== "undefined";
+  if (ASISTAN_ACIK) ASISTAN.hazirla();
   function topbar() {
     const label = () => [simge(soundOn ? "ses" : "sessiz"), h("span.sesdug-yazi", soundOn ? "Ses açık" : "Ses kapalı")];
     const snd = h("button.sesdug", { type: "button", "aria-pressed": String(soundOn), onclick: () => {
@@ -369,10 +364,10 @@
     const basa = e => { e.preventDefault(); sel.grade = null; sel.course = null; sel.area = null; sel.key = null; sel.q = ""; cur = null; showHome(); };
     return h("div.ust",
       h("a.marka", { href: "#", "aria-label": "Kazanım Oyunları, ana sayfa", onclick: basa },
-        h("img.marka-yuz", { src: YENI_EV ? BILGE_YUZ : "img/t/yuz.webp", alt: "", width: "48", height: "48" }), h("span.marka-ad", h("b", "kazanım"), h("small", "oyunları"))),
-      h("div.ust-sag", h("span.taslak", "Taslak sürüm"), YENI_EV ? h("button.ustbag", { type: "button", onclick: () => showIntro() }, "Tanıtım") : null, SE ? SE.ustDugme() : null, snd,
+        h("img.marka-yuz", { src: BILGE_YUZ, alt: "", width: "48", height: "48" }), h("span.marka-ad", h("b", "kazanım"), h("small", "oyunları"))),
+      h("div.ust-sag", h("span.taslak", "Taslak sürüm"), h("button.ustbag", { type: "button", onclick: () => showIntro() }, "Tanıtım"), SE ? SE.ustDugme() : null, snd,
         // Bilge'ye sor (deneme): her sayfanın üst çubuğunda; öğrenci oturumunda yoktur (ana sayfadaki kutu gibi).
-        YENI_EV && typeof ASISTAN !== "undefined" && !(typeof SINIF !== "undefined" && SINIF.oturum())
+        ASISTAN_ACIK && !(typeof SINIF !== "undefined" && SINIF.oturum())
           ? h("button.bilgedug", { type: "button", onclick: () => asistanMerak() }, h("img", { src: BILGE_YUZ, alt: "", width: "32", height: "32" }), h("span", ASISTAN.AD_E + " sor")) : null));
   }
 
@@ -583,7 +578,7 @@
       return true;
     }
     const input = h("input", { type: "search", id: "q", value: sel.q, autocomplete: "off", enterkeyhint: "search", "aria-label": "Öğrenme çıktısı ara",
-      placeholder: YENI_EV || innerWidth < 1180 ? "Kod ya da sözcükle ara" : "Kod ya da sözcükle ara: kesir, MAT.3.1",
+      placeholder: "Kod ya da sözcükle ara",
       oninput: e => { sel.q = e.target.value; renderResults(); } });
     const search = h("form.arama", { role: "search", onsubmit: e => {
       e.preventDefault(); sel.q = input.value;
@@ -591,38 +586,14 @@
     } }, simge("ara"), input, h("button.arama-git", { type: "submit" }, "Ara"));
     renderResults();
 
-    // Kapak: solda başlık, arama ve sınıflar; sağda kuyruğunu açmış Tavus. Dış sıradaki on iki tüyün gözünde on iki ders var;
-    // dersler tepeden iki yana doğru dizilir (ana dersler en üstteki tüylerde). Kuyruk yalnızca sayfa ilk açıldığında açılır.
-    const kuyruk = YENI_EV ? null : h("div.kuyruk" + (kuyrukIlk && !still ? ".acilis" : ""),
-      // Tüyler fare ve dokunma için kısayoldur; klavye sırasına girmezler, aynı dersler aşağıdaki kartlarda sırayla gezilir.
-      h("div.kuyruk-oran", { role: "group", "aria-label": "Dersler: Tavus'un kuyruğundaki tüyler" },
-        h("i.kuyruk-golge", { "aria-hidden": "true" }),
-        h("img.kuyruk-resim", { src: "img/t/menu.webp", srcset: "img/t/menu-720.webp 720w, img/t/menu.webp 1298w", sizes: "(max-width: 820px) 92vw, 660px",
-          alt: "", width: "1298", height: "1082", decoding: "async", fetchpriority: "high", draggable: "false" }),
-        COURSES.slice(0, TUY.length).map((c, i) => h("button.tuy" + (GOZ[TUY[i]][0] < 30 ? ".sol" : GOZ[TUY[i]][0] > 70 ? ".sag" : "") + (sel.course === c.id ? ".on" : ""), { type: "button", style: "left:" + GOZ[TUY[i]][0] + "%;top:" + GOZ[TUY[i]][1] + "%;--i:" + i,
-          "aria-label": c.name, "aria-pressed": String(sel.course === c.id), tabindex: "-1", onclick: () => pickCourse(c) },
-          h("span.tuy-simge", { "aria-hidden": "true" }, c.icon), h("span.tuy-ad", { "aria-hidden": "true" }, c.name),
-          YENI_EV ? h("span.tuy-etiket", { "aria-hidden": "true" }, KISA[c.id] || c.name) : null))),
-      h("p.kuyruk-ipucu", "Bir tüye dokun, dersi seç."));
-    kuyrukIlk = false;
-    const kapak = YENI_EV
-      // Yeni kapak (deneme): başlık, arama ve sınıflar ortada; altında Bilge ve arkadaşları. Dersler kapağın altındaki kartlardadır.
-      ? h("header.kapak.kapak-a", h("div.sar", topbar(),
-          h("div.kapak-orta",
-            h("h1", "Öğrenme çıktısını seç, oyun hazır"),
-            h("p.giris", "İlkokul 1-4. sınıf derslerinin her öğrenme çıktısı için hazır sorular ve " + GAMES.length + " oyun. Sınıfını ve dersini seç, oyunu başlat."),
-            h("div.kapak-sec", search, h("div.siniflar", { role: "group", "aria-label": "Sınıf seç" }, [1, 2, 3, 4].map(g => gradeBtn(g, "dersler")))),
-            h("button.metindug.nasil", { type: "button", onclick: () => showIntro() }, "Site nasıl çalışır?"))),
-          h("div.ark-yer", kapakSira(KAPAK_SIRA, "Merhaba, ben Bilge! Bugün hangi dersi oynayalım?")))
-      : h("header.kapak", h("i.kapak-daire", { "aria-hidden": "true" }), h("div.sar",
-      topbar(),
-      h("div.kapak-ic",
-        h("div.kapak-yazi",
-          h("h1", "Öğrenme çıktısını seç, oyun hazır"),
-          h("p.giris", "Türkiye Yüzyılı Maarif Modeli'nin 1-4. sınıf öğrenme çıktıları için hazırlanmış soru havuzu ve " + GAMES.length + " oyun şablonu."),
-          search,
-          h("div.siniflar", { role: "group", "aria-label": "Sınıf seç" }, [1, 2, 3, 4].map(g => gradeBtn(g, "dersler")))),
-        kuyruk)));
+    // Kapak: başlık, arama ve sınıflar ortada; altında Bilge ve arkadaşları. Dersler kapağın altındaki kartlardadır.
+    const kapak = h("header.kapak.kapak-a", h("div.sar", topbar(),
+      h("div.kapak-orta",
+        h("h1", "Öğrenme çıktısını seç, oyun hazır"),
+        h("p.giris", "İlkokul 1-4. sınıf derslerinin her öğrenme çıktısı için hazır sorular ve " + GAMES.length + " oyun. Sınıfını ve dersini seç, oyunu başlat."),
+        h("div.kapak-sec", search, h("div.siniflar", { role: "group", "aria-label": "Sınıf seç" }, [1, 2, 3, 4].map(g => gradeBtn(g, "dersler")))),
+        h("button.metindug.nasil", { type: "button", onclick: () => showIntro() }, "Site nasıl çalışır?"))),
+      h("div.ark-yer", kapakSira(KAPAK_SIRA, "Merhaba, ben Bilge! Bugün hangi dersi oynayalım?")));
 
     // Derslere göz at: sınıf seçilmediyse bütün dersler, seçildiyse o sınıfın dersleri
     const shown = sel.grade ? COURSES.filter(c => c.grades.some(x => x.g === sel.grade)) : COURSES;
@@ -691,7 +662,7 @@
 
     // Kapağın hemen altı (deneme): Bilge'ye soru kutusu. Yazılan soru pencereyi açar ve gönderilir; mikrofon pencereyi dinleyerek açar.
     let bilgeKutu = null;
-    if (YENI_EV && !dar && typeof ASISTAN !== "undefined" && !(typeof SINIF !== "undefined" && SINIF.oturum())) {
+    if (ASISTAN_ACIK && !dar && !(typeof SINIF !== "undefined" && SINIF.oturum())) {
       const soru = h("input", { type: "text", id: "bilge-soru", maxlength: String(ASISTAN.EN_UZUN), autocomplete: "off", enterkeyhint: "send", placeholder: "Gökyüzü neden mavi?" });
       bilgeKutu = h("section.bilgesor", { id: "bilge", "aria-label": ASISTAN.TAM_AD_E + " sor" },
         h("form.bilgesor-kutu", { onsubmit: e => { e.preventDefault(); const y = soru.value.trim(); soru.value = ""; asistanMerak(y); } },
@@ -721,7 +692,7 @@
           h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
           h("p", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori); " + SES_C.map(a => { const [c, g] = a.split("-"); return g + ". sınıf " + (COURSES.find(y => y.id === c) || {}).name; }).join(", ")
             + " dersinde Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı). Sesler yapay zekâ ile üretilmiştir."),
-          h("p", (YENI_EV ? "Bilge Baykuş, arkadaşları" : "Tavus, öbür karakterler") + " ve oyun sahneleri Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Yazı tipi: Lexend (OFL).")))
+          h("p", "Bilge Baykuş, arkadaşları ve oyun sahneleri Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Yazı tipi: Lexend (OFL).")))
     );
     // Seçimden sonra sayfa, yeni açılan bölüme kayar; odak oradaki ilk düğmeye geçer.
     const scroll = (el, block) => el && el.scrollIntoView({ block, behavior: still ? "auto" : "smooth" });
@@ -754,7 +725,7 @@
             h("p.giris", "Kazanım Oyunları, ilkokul 1-4. sınıf derslerini oyunla tekrar ettirir. Sınıfı, dersi ve öğrenme çıktısını seçersin; sorular hazırdır, oyun hemen başlar."),
             h("div.tanitim-dug", h("button.go.big", { type: "button", onclick: basla }, simge("oynat"), "Hemen başla"),
               SE ? h("button.go.alt", { type: "button", onclick: () => SE.ogretmen() }, "Sınıf modunu dene") : null,
-              typeof ASISTAN !== "undefined" ? h("button.go.alt", { type: "button", onclick: asistanMerak }, ASISTAN.TAM_AD_E + " sor") : null)),
+              ASISTAN_ACIK ? h("button.go.alt", { type: "button", onclick: asistanMerak }, ASISTAN.TAM_AD_E + " sor") : null)),
           h("div.tanitim-resim.tanitim-sira", { "aria-hidden": "true" }, kapakSira(KAPAK_SIRA.filter(x => !x[4])))))),
       h("main.ev.tanitim-ev",
         h("section.tsayilar", { "aria-label": "Sitede neler var" },
@@ -783,13 +754,13 @@
             h("li", h("b", "Kendi yolculuğu: "), "öğrenci başkasıyla değil, kendi geçen haftasıyla yarışır; rozet kazanır."),
             h("li", h("b", "Sıralama: "), "puana göre sınıf sıralaması vardır; öğretmen isterse kapatır.")),
           SE ? h("button.go.alt", { type: "button", onclick: () => SE.ogretmen() }, "Sınıf modunu dene") : null),
-        h("section", h("div.bolbas", h("div", h("h2", typeof ASISTAN !== "undefined" ? ASISTAN.TAM_AD : "Yapay zekâ asistanı"), h("p", "Yapay zekâ asistanı, deneme aşamasında. Soru ekranında sorunun altındaki düğmeyle açılır; ana sayfada merak edilen soruları yanıtlar."))),
+        !ASISTAN_ACIK ? null : h("section", h("div.bolbas", h("div", h("h2", ASISTAN.TAM_AD), h("p", "Yapay zekâ asistanı, deneme aşamasında. Soru ekranında sorunun altındaki düğmeyle açılır; ana sayfada merak edilen soruları yanıtlar."))),
           h("ul.tliste",
             h("li", h("b", "Cevabı söylemez: "), "ipucu ve sorularla öğrencinin doğru cevabı kendisinin bulmasını sağlar."),
             h("li", h("b", "Yazarak ya da konuşarak: "), "öğrenci takıldığı yeri yazar ya da mikrofona söyler; yanıt istenirse sesli okunur, canlı konuşmada karşılıklı konuşulur."),
             h("li", h("b", "Merak ettiğini sor: "), "ana sayfada öğrencinin merak ettiği soruyu kısa ve yaşına uygun yanıtlar, sonra ona bir soru sorar."),
             h("li", h("b", "Sınırları belli: "), "çocuklara uygun olmayan konulara girmez, kişisel bilgi istemez, konuşmayı saklamaz.")),
-          typeof ASISTAN !== "undefined" ? h("div.tanitim-dug", h("button.go.alt", { type: "button", onclick: asistanMerak }, "Merak ettiğini sor"), h("button.go.alt", { type: "button", onclick: asistanDene }, "Soru çözerken dene")) : null),
+          h("div.tanitim-dug", h("button.go.alt", { type: "button", onclick: asistanMerak }, "Merak ettiğini sor"), h("button.go.alt", { type: "button", onclick: asistanDene }, "Soru çözerken dene"))),
         h("section.tson", h("h2", "Hazırsan başlayalım"), h("button.go.big", { type: "button", onclick: basla }, simge("oynat"), "Hemen başla")),
         h("footer.altlik", h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Çizimler Blender ile kodla modellenmiş 3B sahnelerdir."))));
     window.scrollTo(0, 0);
@@ -882,7 +853,7 @@
   let asistanEl = null, asistanGoster = false;   // asistanGoster: sıradaki soruda düğme kendini göstersin (Soru çözerken dene)
   function asistanKapat() { if (asistanEl) { const e = asistanEl; asistanEl = null; if (e.birak) e.birak(); e.remove(); ASISTAN.sus(); } }
   function asistanDugme(q) {
-    if (!YENI_EV || typeof ASISTAN === "undefined" || !q.o) return null;
+    if (!ASISTAN_ACIK || !q.o) return null;
     const yer = h("span.tavusla-yer");
     let durt = asistanGoster ? ASISTAN.AD + " burada. Dokun, sor." : "", cizildi = false, yanlis = false;
     asistanGoster = false;
@@ -907,7 +878,7 @@
   /* Soru çözerken dene: örnek bir çıktıda Bil Bakalım'ı doğrudan başlatır; ilk soruda düğme kendini gösterir (pencere kendiliğinden açılmaz).
      Ana sayfadaki bant ve tanıtım sayfası buraya bağlanır; asistan soru ekranının derininde aranmasın diye. */
   function asistanDene() {
-    if (typeof ASISTAN === "undefined") return;
+    if (!ASISTAN_ACIK) return;
     if (!ASISTAN.acik()) return asistanYok();
     for (const anahtar of ["HB.2.2.1", "HB.2.2.2", "MAT.2.2.1"]) {
       const x = OUTS.find(y => y.key === anahtar && playable(status(y)));
@@ -922,7 +893,7 @@
   // Merak ettiğini sor: pencereyi soru olmadan açar.
   // ilk: pencere açılınca gönderilecek soru (ana sayfadaki kutudan); mikAc: pencere dinleyerek açılsın.
   function asistanMerak(ilk, mikAc) {
-    if (typeof ASISTAN === "undefined") return;
+    if (!ASISTAN_ACIK) return;
     if (!ASISTAN.acik()) return asistanYok();
     asistanAc(null, typeof ilk === "string" ? ilk : "", mikAc === true);
   }
@@ -1378,7 +1349,7 @@
     const kendi = shuffle(hv.qs.filter(q => !q.from)), ek = shuffle(hv.qs.filter(q => q.from));
     return shuffle(kendi.slice(0, n).concat(ek.slice(0, Math.max(0, n - kendi.length))));
   }
-  let sonKisi = "tavus";
+  let sonKisi = "aslan";
   try { const k = localStorage.getItem("ko-kisi"); if (KISI.some(x => x.id === k)) sonKisi = k; } catch (e) {}
   function kisiHatirla(k) { sonKisi = k.id; try { localStorage.setItem("ko-kisi", k.id); } catch (e) {} }
   // Karakter seçimi. alinmis: başka takımın seçtiği karakterler (seçilemez).
@@ -1400,7 +1371,7 @@
     const el = h("div.jokerler", { role: "group", "aria-label": "Jokerler" });
     const dug = tanim.map(j => {
       const ik = h("span.jik", { "aria-hidden": "true" });
-      if (j.id === "tavus") ik.append(kisiImg("tavus")); else ik.innerHTML = '<svg viewBox="0 0 24 24">' + IKON[j.id] + "</svg>";
+      if (j.id === "bilge") ik.append(kisiImg("bilge")); else ik.innerHTML = '<svg viewBox="0 0 24 24">' + IKON[j.id] + "</svg>";
       const b = h("button.joker.j-" + j.id + (hak[j.id] ? "" : ".bitti"), { type: "button", disabled: hak[j.id] ? null : "", "aria-label": j.ad + " jokeri", onclick: () => {
         if (!acik || !hak[j.id] || j.kullan() === false) return;
         hak[j.id] = false; b.classList.add("bitti"); b.disabled = true; beep(true);
@@ -1483,7 +1454,7 @@
   /* ---------- Zirve Yarışması ----------
      On basamaklı bilgi yarışması. Her doğru cevap karakteri bir basamak yukarı çıkarır. 3. ve 7. basamak kamptır:
      yanlış cevapta son kampa (kamp yoksa dağın eteğine) dönülür ve o soru sıranın sonuna eklenir.
-     Üç joker birer kez kullanılır: yarı yarıya, seyirciye sor, Tavus'a sor. Süre yoktur.
+     Üç joker birer kez kullanılır: yarı yarıya, seyirciye sor, Bilge'ye sor. Süre yoktur.
      Oyun zirvede ya da SORU_HAKKI kadar soru sorulunca biter. DAG: basamakların dağ resmindeki yeri (yüzde; 0 dağın eteği). */
   const DAG = [[6, 96.5], [14.1, 88.0], [34.5, 82.2], [60.0, 74.0], [75.6, 64.7], [62.3, 57.6], [42.9, 49.8], [32.2, 42.1], [42.0, 34.7], [52.4, 27.4], [50.0, 15.3]];
   const KAMP = [3, 7], BASAMAK = 10, SORU_HAKKI = 16;
@@ -1497,7 +1468,7 @@
       const kuyruk = yarisSorulari(g, o, SORU_HAKKI);
       const st = stage(g, o, BASAMAK);
       let adim = 0, kamp = 0, sorulan = 0, kart = null;
-      const hak = { yari: true, seyirci: true, tavus: true };
+      const hak = { yari: true, seyirci: true, bilge: true };
       const cls = i => (KAMP.includes(i) ? ".kamp" : "") + (i === BASAMAK ? ".zirve" : "");
       // Geniş ekran: dağ ve tırmanan karakter. Dar ekran: yatay basamak şeridi.
       const figur = kisiImg(kisi.id, false, "figur");
@@ -1530,7 +1501,7 @@
         const jb = jokerBar([
           { id: "yari", ad: "Yarı yarıya", kullan: () => { if (kart.bitti() || kart.kalan() <= 2) return false; kart.yari(); sayUI("Yarı yarıya. İki seçenek kaldı."); } },
           { id: "seyirci", ad: "Seyirciye sor", kullan: () => { if (kart.bitti()) return false; kart.oyla(); sayUI("Seyirciye sordun. En uzun çubuk seyircinin cevabı."); } },
-          { id: "tavus", ad: "Tavus'a sor", kullan: () => { if (kart.bitti()) return false; kart.ipucu(); sayUI("Tavus diyor ki: Bence doğru cevap bu."); } }
+          { id: "bilge", ad: "Bilge'ye sor", kullan: () => { if (kart.bitti()) return false; kart.ipucu(); sayUI("Bilge diyor ki: Bence doğru cevap bu."); } }
         ], hak);
         jyer.replaceChildren(jb.el);
         soru.replaceChildren(kart.el);
@@ -1572,7 +1543,7 @@
     const havuz = UYGUN.havuz(g.id, o.pools, o.grade, o.kardes).qs.length;
     const herBiri = n => n === 1 ? Math.min(10, havuz) : Math.floor(Math.min(havuz, 12) / n);
     const kur = el => { shell(g, o, null, h("div.stage.kur", el)); window.scrollTo(0, 0); };
-    const DIZI = ["tavus", "aslan", "panda", "tilki"];
+    const DIZI = ["aslan", "panda", "tilki", "tavsan"];
     kur(h("div.kacsec", h("p.lead", "Nasıl yarışmak istersin?"),
       h("div.kaclar", [1, 2, 3, 4].map(n => h("button.kac.k" + n, { type: "button", onclick: () => { beep(true); kisiler(n); } },
         h("span.kfig", { "aria-hidden": "true" }, DIZI.slice(0, n).map(id => kisiImg(id))),
@@ -1897,8 +1868,8 @@
     const yol = (location.hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
     if (SE && SE.YOL.includes(yol[0])) return SE.ac(yol);
     let ilkGiris = false;
-    try { ilkGiris = YENI_EV && !localStorage.getItem("ko-tanitim"); } catch (e) {}
-    if (YENI_EV && (yol[0] === "tanitim" || (ilkGiris && !yol.length && !(d && Array.isArray(d.sel) && d.sel.length)))) return showIntro();
+    try { ilkGiris = !localStorage.getItem("ko-tanitim"); } catch (e) {}
+    if ((yol[0] === "tanitim" || (ilkGiris && !yol.length && !(d && Array.isArray(d.sel) && d.sel.length)))) return showIntro();
     readHash();
     if (!sel.grade && d && Array.isArray(d.sel)) readHash(d.sel.map(String));
     showHome(sel.key ? "games" : sel.course ? "iz" : undefined);

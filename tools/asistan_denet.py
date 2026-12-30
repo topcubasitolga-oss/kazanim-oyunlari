@@ -160,7 +160,7 @@ with sync_playwright() as pw:
     dogru(not js, "site: sayfa hatası yok: " + " | ".join(js[:2]))
     # deneme kapalıyken hiçbir şey yok, uca istek gitmez
     once = len(gelen); p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/"); p.wait_for_timeout(800)
-    yok = p.locator(".bilgesor").count() == 0 and p.locator(".bilgedug").count() == 0 and p.locator(".kapak-a").count() == 0 and p.locator(".kuyruk").count() == 1 and p.locator(".marka-yuz").get_attribute("src") == "img/t/yuz.webp"
+    yok = p.locator(".bilgesor").count() == 0 and p.locator(".bilgedug").count() == 0 and p.locator(".kapak-a").count() == 1 and p.locator(".tanitim-dug .go.alt", has_text="Bilge").count() == 0 and p.locator(".marka-yuz").get_attribute("src") == "img/b/yuz.webp"
     p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(800)
     p.locator("#games .oyunkart.test").click(); p.get_by_role("button", name="Başla").click(); p.wait_for_timeout(900)
     dogru(yok and p.locator(".tavusla").count() == 0 and len(gelen) == once, "deneme kapalıyken asistan görünmez, uca istek gitmez")
