@@ -3,11 +3,12 @@
    Akış resmî örnekle aynıdır (supertone-inc/supertonic, web/helper.js; MIT): süre kestirimi, metin kodlama, gürültüden adım adım arındırma,
    ses üretimi. Model dosyaları (ses/m) k2-fsa/sherpa-onnx'in 8 bitlik dönüşümüdür; ses ve dizin dosyalarının ikili biçimi o projenin
    betiklerindeki gibidir (voice.bin: altı int64 boyut, ardından float32 veriler; unicode_indexer.bin: int32 dizi). Lisanslar: ses/m/BILGI.md.
-   Çalıştırıcı: ONNX Runtime Web (ses/ort; MIT), yalnızca WebAssembly. Sayfa yalıtıksa (cross-origin isolated; sitede bunu sw.js sağlar) en çok
-   4 iş parçacığı, değilse tek iş parçacığı kullanılır. Ölçüm (5 adım, üretim süresi / ses süresi): tek iş parçacığında 1-2, iki iş parçacığında 0,5-0,8.
+   Çalıştırıcı: ONNX Runtime Web (ses/ort; MIT), yalnızca WebAssembly. Sayfa yalıtıksa (cross-origin isolated; sitede bunu sw.js sağlar) 2 iş
+   parçacığı (çok çekirdekli cihazda 4), değilse tek iş parçacığı kullanılır. Ölçüm (5 adım, üretim süresi / ses süresi): tek iş parçacığında 1-2,
+   iki iş parçacığında 0,5-1,1. Adım sayısı 5'in altına inmemeli: 3-4 adımda ses belirgin biçimde hışırtılı çıkıyor (12 adıma göre ölçüldü).
 
    Gelen iletiler:  { tip: "yukle", kok, sid, is }          kok: sitenin "ses/" klasörünün adresi; sid: ses numarası (5 = M1 genç erkek, 7 = M3 anlatıcı);
-                                                            is: en çok iş parçacığı (yalnızca sayfa yalıtıksa kullanılır; verilmezse 4)
+                                                            is: iş parçacığı sayısı (yalnızca sayfa yalıtıksa kullanılır; verilmezse 2, çok çekirdekli cihazda 4)
                     { tip: "soyle", no, metin, hiz, adim }  bir cümle üretir
                     { tip: "iptal", no }                    bu numaraya kadarki cümleler atlanır
    Giden iletiler:  { tip: "ilerleme", inen, toplam }  { tip: "hazir", sure }  { tip: "ses", no, pcm, hz, sure }  { tip: "hata", no, ileti } */
@@ -46,7 +47,10 @@ async function yukle(kok, sid, is) {
   const al = i => getir(kok, DOSYA[i][0], DOSYA[i][1], bildir(DOSYA[i][0]));
   // Çalıştırıcı: WebAssembly dosyası da önbellekten verilir; yükleyici betiği dosya adıyla gösterilir (.js uzantılı modül)
   // Çok iş parçacığı yalnızca sayfa "cross-origin isolated" ise açılabilir (SharedArrayBuffer); değilse tek iş parçacığı.
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(is > 0 ? is : 4, navigator.hardwareConcurrency || 1)) : 1;
+  // Kaç iş parçacığı: ölçümde en iyisi 2 çıktı (8 mantıksal çekirdekli dizüstünde üretim / ses süresi: 1 iş parçacığı 1,9-2,4; 2: 1,0-1,1;
+  // 3: 1,2-1,3; 4: 1,3-1,7; 8: 1,7-1,8). Çok çekirdekli masaüstünde (12 ve üstü) 4 denenir.
+  const cekirdek = navigator.hardwareConcurrency || 1;
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(is > 0 ? is : cekirdek >= 12 ? 4 : 2, cekirdek)) : 1;
   ort.env.wasm.wasmBinary = await al(0);
   ort.env.wasm.wasmPaths = { mjs: kok + "ort/ort-wasm-simd-threaded.js" };
   // Küçük dosyalar: ayar, harf dizini, ses

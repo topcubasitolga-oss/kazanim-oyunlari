@@ -233,6 +233,7 @@ const ASISTAN = (function () {
     const w = typeof window !== "undefined" && window ? window : null;
     if (!w || !w.Worker || !w.WebAssembly || !w.Audio || !w.URL || !w.Blob || typeof document === "undefined") return null;
     const SES_NO = 5, HIZ = 0.95, BOYUT = 160;   // 5: genç erkek sesi (M1). BOYUT: ilk indirme, MB
+    const ISCI_SURUM = 2;                        // bilge-ses-isci.js değişince artırılır (tarayıcı eski işçiyi önbellekten almasın)
     const cal = new w.Audio(); cal.preload = "auto";
     let isci = null, hal = "yok", soz = null, no = 0, tur = 0, oran = 0, acik = false, durdur = null, isSayisi = 0;
     const bekleyen = new Map(), dinleyen = new Set();
@@ -272,7 +273,7 @@ const ASISTAN = (function () {
       // tek: tek iş parçacığı. Sayfa yalıtıksa (sw.js) işçi modeli birkaç çekirdekle kurar; kurulamazsa tek iş parçacığıyla bir kez daha denenir
       // (dosyalar o sırada önbellektedir, yeniden inmez).
       const dene = tek => new Promise((tamam, ret) => {
-        try { isci = new w.Worker(new URL("bilge-ses-isci.js", document.baseURI), { type: "module" }); } catch (e) { return ret(e); }
+        try { isci = new w.Worker(new URL("bilge-ses-isci.js?s=" + ISCI_SURUM, document.baseURI), { type: "module" }); } catch (e) { return ret(e); }
         isci.onmessage = e => {
           const m = e.data || {};
           if (m.tip === "ilerleme") dinleyen.forEach(f => { try { f(m.inen, m.toplam); } catch (err) {} });
@@ -327,7 +328,7 @@ const ASISTAN = (function () {
       // İlk ses çabuk gelsin: ilk cümle uzunsa ilk virgülünden bölünür (kalanı, o çalarken üretilir).
       const bol = parca[0].length > 44 && parca[0].match(/^(.{14,60}?[,;:])\s+(.{12,})$/);
       if (bol) parca.splice(0, 1, bol[1], bol[2]);
-      const adim = () => oran && oran < 0.5 ? 8 : 5;   // hızlı cihazda daha temiz ses (8 adım), öbürlerinde 5 adım
+      const adim = () => oran && oran < 0.5 ? 8 : 5;   // hızlı cihazda daha temiz ses (8 adım), öbürlerinde 5 adım (5'in altı hışırtılı; inilmez)
       const birak = () => { try { if (isci) isci.postMessage({ tip: "iptal", no }); } catch (e) {} return { kesildi: true }; };
       let sonraki = uret(parca[0], adim()), basladi = false, atlanan = 0;
       for (let i = 0; i < parca.length; i++) {

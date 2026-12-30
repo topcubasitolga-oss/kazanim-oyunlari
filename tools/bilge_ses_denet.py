@@ -79,7 +79,7 @@ with sync_playwright() as pw:
     kurulum = time.time() - t0
     dogru(p.evaluate("ASISTAN.sesDurum().model") == "hazir" and p.evaluate("ASISTAN.sesDurum().secili") == "model", "model kurulur, seçim saklanır")
     isS = p.evaluate("ASISTAN.sesDurum().is"); cekirdek = p.evaluate("navigator.hardwareConcurrency")
-    dogru(isS == (1 if tek or not yalitik else min(4, cekirdek)), f"iş parçacığı sayısı: {isS} (çekirdek {cekirdek}, yalıtık {yalitik})")
+    dogru(isS == (1 if tek or not yalitik else min(cekirdek, 4 if cekirdek >= 12 else 2)), f"iş parçacığı sayısı: {isS} (çekirdek {cekirdek}, yalıtık {yalitik})")
     # 2 canlı konuşma: dinle, yanıtla, kendi sesiyle söyle, yeniden dinle
     p.evaluate("window.__soz = 'gökyüzü neden mavi'"); p.locator(".asistan-seskutu .go", has_text="Başla").click(); p.wait_for_timeout(200)
     dogru(p.locator(".bilge-sahne").is_visible() and p.locator(".bilge-sahne").get_attribute("data-hal") == "dinle", "canlı konuşma açılır: Bilge sahnede, dinliyor")
