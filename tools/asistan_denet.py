@@ -114,8 +114,11 @@ with sync_playwright() as pw:
         route.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"yanit": "Sence bu soruda bizden ne isteniyor?"}, ensure_ascii=False))
     p.route("**/functions/v1/tavus-asistan", uc)
     p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)
-    dogru(p.get_by_role("button", name="Merak ettiğini sor").count() >= 1 and p.get_by_role("button", name="Soru çözerken dene").count() >= 1, "site: ana sayfada Bilge Baykuş bandı var")
-    dogru(p.locator(".bilge-resim").count() == 1 and p.locator(".bilge-resim").evaluate("e => e.complete && e.naturalWidth > 0"), "site: banttaki Bilge resmi yükleniyor")
+    dogru(p.locator(".kapak-a h1").inner_text() == "Öğrenme çıktısını seç, oyun hazır" and p.locator(".kuyruk").count() == 0, "site: yeni kapak açılır, başlık aynıdır, kuyruk yoktur")
+    gor = p.locator(".arkadaslar img").evaluate_all("es => es.filter(e => e.offsetWidth > 0).map(e => e.complete && e.naturalWidth > 0)")
+    dogru(p.locator(".arkadaslar img").count() == 9 and len(gor) == (9 if gen > 640 else 5) and all(gor) and "Bilge" in p.locator(".ark-balon").inner_text(), "site: kapakta Bilge ve arkadaşları görünür, resimler yüklenir")
+    dogru(p.locator(".ev > *").first.evaluate("e => e.classList.contains('bilgesor')") and p.locator("#bilge-soru").count() == 1 and p.get_by_role("button", name="Soru çözerken dene").count() == 1 and p.locator(".bilgesor-mik").count() == 1, "site: kapağın hemen altında Bilge'ye soru kutusu var")
+    dogru(p.locator(".ust .bilgedug").count() == 1 and p.locator(".marka-yuz").get_attribute("src") == "img/b/yuz.webp", "site: üst çubukta Bilge'ye sor düğmesi ve Bilge'nin yüzü var")
     p.get_by_role("button", name="Soru çözerken dene").first.click(); p.wait_for_timeout(1500)
     dogru(p.locator(".q h2").count() == 1 and p.locator(".asistan").count() == 0 and p.locator(".tavusla.durt").count() == 1 and "Bilge burada" in p.locator(".tavusla").inner_text(), "site: düğme bir soruyu açar; pencere kendiliğinden gelmez, Bilge düğmesi kendini gösterir")
     p.locator(".tavusla").click(); p.wait_for_timeout(200)
@@ -143,16 +146,21 @@ with sync_playwright() as pw:
     if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_site_{gen}.png")
     # merak modu: ana sayfada soru olmadan açılır; uca soru bilgisi değil "merak" gider
     p.goto("about:blank"); p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)
-    p.get_by_role("button", name="Merak ettiğini sor").first.click(); p.wait_for_timeout(300)
-    dogru(p.locator(".asistan.merak").count() == 1 and "Neyi merak ediyorsun" in p.locator(".msj.tavus").first.inner_text() and p.locator(".asistan").evaluate("e => getComputedStyle(e).position") == "fixed", "site: Merak ettiğini sor penceresi ana sayfada açılır")
-    p.locator(".asistan-hazir .suz").first.click(); p.wait_for_timeout(600)
+    p.fill("#bilge-soru", "Yıldızlar neden parlar?"); p.locator(".bilgesor .go").click(); p.wait_for_timeout(700)
+    dogru(p.locator(".asistan.merak").count() == 1 and "Neyi merak ediyorsun" in p.locator(".msj.tavus").first.inner_text() and p.locator(".msj.ben").first.inner_text() == "Yıldızlar neden parlar?"
+          and p.locator(".asistan").evaluate("e => getComputedStyle(e).position") == "fixed" and p.locator("#bilge-soru").input_value() == "", "site: kutuya yazılan soru pencereyi açar ve gönderilir")
     g = gelen[-1]["govde"]
-    dogru(g["baglam"].get("mod") == "merak" and "dogru" not in g["baglam"] and "soru" not in g["baglam"] and len(g["mesajlar"]) == 1 and p.locator(".msj.tavus").count() == 2, "site: merak modunda uca yalnızca mod, sınıf ve konuşma gider")
+    dogru(g["baglam"].get("mod") == "merak" and "dogru" not in g["baglam"] and "soru" not in g["baglam"] and len(g["mesajlar"]) == 1 and g["mesajlar"][0]["metin"] == "Yıldızlar neden parlar?" and p.locator(".msj.tavus").count() == 2, "site: merak modunda uca yalnızca mod, sınıf ve konuşma gider")
+    # üst çubuktaki düğme pencereyi soru olmadan açar; kutudaki mikrofon pencereyi dinleyerek açar
+    p.locator(".asistan-kapat").click(); p.locator(".ust .bilgedug").click(); p.wait_for_timeout(200)
+    dogru(p.locator(".asistan.merak").count() == 1 and p.locator(".msj.ben").count() == 0, "site: üst çubuktaki Bilge'ye sor pencereyi soru olmadan açar")
+    p.locator(".asistan-kapat").click(); n = p.evaluate("__tanima.length"); p.evaluate("window.__soz = 'ay neden büyür'"); p.locator(".bilgesor-mik").click(); p.wait_for_timeout(300)
+    dogru(p.locator(".asistan.merak").count() == 1 and p.evaluate("__tanima.length") == n + 1 and p.locator(".asistan-form .girdi").input_value() == "ay neden büyür", "site: kutudaki mikrofon pencereyi dinleyerek açar")
     if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_merak_{gen}.png")
     dogru(not js, "site: sayfa hatası yok: " + " | ".join(js[:2]))
     # deneme kapalıyken hiçbir şey yok, uca istek gitmez
     once = len(gelen); p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/"); p.wait_for_timeout(800)
-    yok = p.get_by_role("button", name="Merak ettiğini sor").count() == 0 and p.get_by_role("button", name="Soru çözerken dene").count() == 0 and p.locator(".bilge-resim").count() == 0
+    yok = p.locator(".bilgesor").count() == 0 and p.locator(".bilgedug").count() == 0 and p.locator(".kapak-a").count() == 0 and p.locator(".kuyruk").count() == 1 and p.locator(".marka-yuz").get_attribute("src") == "img/t/yuz.webp"
     p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(800)
     p.locator("#games .oyunkart.test").click(); p.get_by_role("button", name="Başla").click(); p.wait_for_timeout(900)
     dogru(yok and p.locator(".tavusla").count() == 0 and len(gelen) == once, "deneme kapalıyken asistan görünmez, uca istek gitmez")
