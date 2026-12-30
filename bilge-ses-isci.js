@@ -11,7 +11,8 @@
                                                             is: iş parçacığı sayısı (yalnızca sayfa yalıtıksa kullanılır; verilmezse 2, çok çekirdekli cihazda 4)
                     { tip: "soyle", no, metin, hiz, adim }  bir cümle üretir
                     { tip: "iptal", no }                    bu numaraya kadarki cümleler atlanır
-   Giden iletiler:  { tip: "ilerleme", inen, toplam }  { tip: "hazir", sure }  { tip: "ses", no, pcm, hz, sure }  { tip: "hata", no, ileti } */
+   Giden iletiler:  { tip: "ilerleme", inen, toplam }  { tip: "hazir", sure, is }  { tip: "ses", no, pcm, hz, sure, hamSn }  { tip: "hata", no, ileti }
+                    pcm: başındaki ve sonundaki sessizliği kırpılmış ses; hamSn: kırpılmadan önceki süre (sn); sure: üretim süresi (ms) */
 import * as ort from "./ses/ort/ort.wasm.min.js";
 
 // [dosya, bayt]: boyut hem ilerleme çubuğu hem de eksik inen dosyayı yakalamak içindir. Dosya değişirse ONBELLEK adı da değişmelidir.
@@ -88,9 +89,25 @@ function gauss(n) {
   return a;
 }
 
+/* Parçanın başındaki ve sonundaki sessizliği kırpar. Model her parçanın başına ve sonuna yarım saniye kadar sessizlik koyar (ölçüldü: baş
+   0,3-0,6 sn, son 0,35-0,7 sn): kırpılmazsa ilk söz yarım saniye geç duyulur, parçalar arasında bir saniyelik boşluk olur.
+   Başta 30 ms, sonda sonPay saniye bırakılır (cümle sonunda kısa bir duraklama, virgülde daha kısası). */
+function kirp(pcm, hz, sonPay) {
+  const n = Math.max(1, Math.round(hz * 0.005)), kare = Math.floor(pcm.length / n);
+  if (kare < 8) return pcm;
+  const guc = new Float32Array(kare); let tepe = 0;
+  for (let k = 0; k < kare; k++) { let t = 0; for (let i = k * n, s = i + n; i < s; i++) t += pcm[i] * pcm[i]; guc[k] = Math.sqrt(t / n); if (guc[k] > tepe) tepe = guc[k]; }
+  if (tepe < 1e-4) return pcm;
+  const esik = tepe * 0.01;   // tepenin 40 dB altı
+  let a = 0, b = kare - 1;
+  while (a < kare && guc[a] < esik) a++;
+  while (b > a && guc[b] < esik) b--;
+  return pcm.subarray(Math.max(0, a * n - Math.round(hz * 0.03)), Math.min(pcm.length, (b + 1) * n + Math.round(hz * sonPay)));
+}
+
 async function soyle(metin, hiz, adim) {
   const t0 = performance.now(), yazi = onIsle(metin);
-  if (!yazi) return { pcm: new Float32Array(0), hz: ayar.ae.sample_rate, sure: 0 };
+  if (!yazi) return { pcm: new Float32Array(0), hz: ayar.ae.sample_rate, sure: 0, hamSn: 0 };
   const L = yazi.length, kimlik = new BigInt64Array(L);
   for (let i = 0; i < L; i++) { const c = yazi.charCodeAt(i); kimlik[i] = BigInt(c < dizin.length ? dizin[c] : -1); }
   const yaziT = new ort.Tensor("int64", kimlik, [1, L]), maskeT = new ort.Tensor("float32", new Float32Array(L).fill(1), [1, 1, L]);
@@ -112,9 +129,11 @@ async function soyle(metin, hiz, adim) {
   }
   asama.push(Math.round(performance.now() - t0));
   const dalga = (await seslendir.run({ latent: new ort.Tensor("float32", x, [1, boyut, uzun]) })).wav_tts.data;
-  const pcm = new Float32Array(dalga.subarray(0, Math.min(ornek, dalga.length)));
+  const ham = dalga.subarray(0, Math.min(ornek, dalga.length));
+  const pcm = new Float32Array(kirp(ham, hz, /[,;:]["”’')\]]*$/.test(String(metin).trim()) ? 0.1 : 0.24));   // kopya: işçiden sayfaya aktarılır
   asama.push(Math.round(performance.now() - t0));
-  return { pcm, hz, sure: Math.round(performance.now() - t0), asama };   // asama: süre kestirimi, metin kodlama, arındırma, ses üretimi bittiğinde geçen ms
+  // hamSn: modelin ürettiği sesin süresi (kırpılmadan önce); hız ölçüsü buna göre hesaplanır. asama: süre kestirimi, metin kodlama, arındırma, ses üretimi bittiğinde geçen ms
+  return { pcm, hz, sure: Math.round(performance.now() - t0), hamSn: ham.length / hz, asama };
 }
 
 // İletiler sırayla işlenir: yükleme bitmeden gelen cümle bekler. { tip: "iptal", no }: bu numaraya kadar istenen cümleler artık gerekmiyor
@@ -130,7 +149,7 @@ onmessage = e => {
       else if (m.tip === "soyle") {
         if (m.no <= iptal) return postMessage({ tip: "hata", no: m.no, ileti: "iptal" });
         const s = await soyle(m.metin, m.hiz, m.adim || 5);
-        postMessage({ tip: "ses", no: m.no, pcm: s.pcm, hz: s.hz, sure: s.sure, asama: s.asama }, [s.pcm.buffer]);
+        postMessage({ tip: "ses", no: m.no, pcm: s.pcm, hz: s.hz, sure: s.sure, hamSn: s.hamSn, asama: s.asama }, [s.pcm.buffer]);
       }
     } catch (err) { postMessage({ tip: "hata", no: m.no, ileti: String(err && err.message || err) }); }
   });

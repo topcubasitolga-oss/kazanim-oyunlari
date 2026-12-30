@@ -9,7 +9,7 @@ const oku = f => fs.readFileSync(path.join(kok, f), "utf8");
 
 /* ---- asistan.js ---- */
 function yukle(pencere) {
-  const k = vm.createContext({ window: pencere, console, Promise, setTimeout, clearTimeout, setInterval, clearInterval, fetch: pencere && pencere.fetch });
+  const k = vm.createContext({ window: pencere, console, Promise, setTimeout, clearTimeout, setInterval, clearInterval, fetch: pencere && pencere.fetch, TextDecoder, TextEncoder });
   vm.runInContext(oku("asistan.js") + "\nthis.ASISTAN = ASISTAN;", k);
   return k.ASISTAN;
 }
@@ -110,7 +110,7 @@ const B = { sinif: 2, ders: "Hayat Bilgisi", cikti: "Sağlıklı beslenmeyi aç�
   dogru(!/sk-ant-[A-Za-z0-9]/.test(uc), "sunucu dosyasında anahtar yazılı değil");
   const istekler = []; let model = () => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "Sence hangisi sütten yapılır?" }], stop_reason: "end_turn" }) });
   const env = { ANTHROPIC_API_KEY: "sahte-anahtar" }; let isle = null;
-  const k2 = vm.createContext({ Deno: { env: { get: a => env[a] }, serve: f => { isle = f; } }, fetch: async (u, o) => { istekler.push({ u, o }); return model(); }, Response, console: { error() {} }, Map, Date, JSON, Math, Number, String, Array, RegExp, Error });
+  const k2 = vm.createContext({ Deno: { env: { get: a => env[a] }, serve: f => { isle = f; } }, fetch: async (u, o) => { istekler.push({ u, o }); return model(JSON.parse(o.body)); }, Response, console: { error() {} }, Map, Date, JSON, Math, Number, String, Array, RegExp, Error, ReadableStream, TextEncoder, TextDecoder });
   vm.runInContext(uc, k2);
   const SITE = "https://topcubasitolga-oss.github.io";
   const iste = (govde, o) => isle(new Request("https://sunucu.example/asistan", Object.assign({ method: "POST", headers: Object.assign({ origin: SITE, "content-type": "application/json", "x-forwarded-for": "10.0.0." + (say % 200) }, (o && o.headers) || {}), body: govde == null ? undefined : JSON.stringify(govde) }, o && o.method ? { method: o.method } : {})));
@@ -161,6 +161,73 @@ const B = { sinif: 2, ders: "Hayat Bilgisi", cikti: "Sağlıklı beslenmeyi aç�
   const iste2 = n => isle2(new Request("https://sunucu.example/asistan", { method: "POST", headers: { origin: SITE, "content-type": "application/json", "x-forwarded-for": "10.1.1." + n }, body: JSON.stringify({ baglam: B, mesajlar: M }) }));
   const d4 = []; for (let i = 0; i < 4; i++) d4.push((await iste2(i)).status);
   dogru(d4.join() === "200,200,200,429", "günlük sınır aşılınca yanıt verilmez: " + d4.join());
+  /* ---- akışlı yanıt ---- */
+  // Modelin akışı (Anthropic'in olay biçimi): yazı küçük parçalarla gelir.
+  const kodla = new TextEncoder();
+  const modelAkisi = (yazi, adim) => ({ ok: true, status: 200, body: new ReadableStream({ start(d) {
+    d.enqueue(kodla.encode('event: message_start\ndata: {"type":"message_start"}\n\n'));
+    for (let i = 0; i < yazi.length; i += adim || 7) d.enqueue(kodla.encode("event: content_block_delta\ndata: " + JSON.stringify({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: yazi.slice(i, i + (adim || 7)) } }) + "\n\n"));
+    d.enqueue(kodla.encode('event: message_stop\ndata: {"type":"message_stop"}\n\n')); d.close(); } }) });
+  const olaylar = async r => (await r.text()).split("\n").filter(x => x.startsWith("data:")).map(x => JSON.parse(x.slice(5)));
+  env.ANTHROPIC_API_KEY = "sahte-anahtar";
+  const MERAK = { mod: "merak", sinif: 3 }, MS = [{ rol: "ben", metin: "Gökyüzü neden mavi?" }];
+  let ak = istekler.length;
+  model = g => g.stream ? modelAkisi("Gökyüzü mavi görünür, çünkü güneş ışığı **havada** saçılır. Önce 3. adımı düşün! Sence gün batarken gök neden kızarır?") : { ok: true, json: async () => ({ content: [{ type: "text", text: "akışsız" }] }) };
+  r = await iste({ baglam: MERAK, mesajlar: MS, akis: true }, { headers: { "x-forwarded-for": "10.2.0.1" } }); let ol = await olaylar(r);
+  dogru(r.status === 200 && /event-stream/.test(r.headers.get("content-type")) && r.headers.get("access-control-allow-origin") === SITE && JSON.parse(istekler[ak].o.body).stream === true && istekler.length === ak + 1, "akış: yanıt olay akışı olarak döner, modelden akışlı istenir");
+  dogru(ol.length === 5 && ol[0].p === "Gökyüzü mavi görünür," && ol[1].p === "çünkü güneş ışığı havada saçılır." && ol[2].p === "Önce 3. adımı düşün!" && ol[3].p === "Sence gün batarken gök neden kızarır?" && ol[4].bitti === true
+    && ol[4].yanit === "Gökyüzü mavi görünür, çünkü güneş ışığı havada saçılır. Önce 3. adımı düşün! Sence gün batarken gök neden kızarır?", "akış: ilk parça ilk virgülde, sonrakiler cümle sonunda çıkar; sayıdan sonraki nokta bölmez; biçim işaretleri atılır: " + JSON.stringify(ol.map(x => x.p || "bitti")));
+  // soru yardımı: ele veren yanıt hiç gönderilmez; akışsız yoldaki gibi bir kez yeniden istenir
+  ak = istekler.length; model = g => g.stream ? modelAkisi("Bence Ayran. Çünkü sütten yapılır.") : { ok: true, json: async () => ({ content: [{ type: "text", text: "Hangi içecek sütten yapılır?" }] }) };
+  ol = await olaylar(await iste({ baglam: B, mesajlar: M, akis: true }, { headers: { "x-forwarded-for": "10.2.0.2" } }));
+  dogru(ol.length === 2 && ol[0].p === "Hangi içecek sütten yapılır?" && ol[1].yanit === ol[0].p && istekler.length === ak + 2 && !("stream" in JSON.parse(istekler[ak + 1].o.body)) && /Sistem notu/.test(JSON.parse(istekler[ak + 1].o.body).messages[2].content), "akış: ilk cümlede ele veren yanıt gönderilmez, yeniden istenir");
+  // ele veren söz sonraki cümledeyse: temiz olan baş gönderilir, kalanı gönderilmez
+  model = g => modelAkisi("Güzel düşündün, biraz daha bak. Doğru cevap Ayran olmalı. Neden mi?");
+  ol = await olaylar(await iste({ baglam: B, mesajlar: M, akis: true }, { headers: { "x-forwarded-for": "10.2.0.3" } }));
+  dogru(ol.length === 3 && ol[0].p === "Güzel düşündün," && ol[1].p === "biraz daha bak." && ol[2].bitti && ol[2].yanit === "Güzel düşündün, biraz daha bak." && !/ayran/i.test(JSON.stringify(ol)), "akış: ele veren cümle ve sonrası gönderilmez: " + JSON.stringify(ol.map(x => x.p || x.yanit)));
+  // boş akış: yeniden istenir, o da boşsa hazır ipucu
+  ak = istekler.length; model = g => g.stream ? modelAkisi("") : { ok: true, json: async () => ({ content: [] }) };
+  ol = await olaylar(await iste({ baglam: B, mesajlar: M, akis: true }, { headers: { "x-forwarded-for": "10.2.0.4" } }));
+  dogru(ol.length === 2 && ol[0].p.startsWith("Seçenekleri tek tek düşün") && istekler.length === ak + 2, "akış: boş yanıtta yeniden istenir, sonra hazır ipucu gönderilir");
+  // model hatası: akış içinde hata olayı
+  model = () => ({ ok: false, status: 529, json: async () => ({}) });
+  ol = await olaylar(await iste({ baglam: B, mesajlar: M, akis: true }, { headers: { "x-forwarded-for": "10.2.0.5" } }));
+  dogru(ol.length === 1 && ol[0].hata === "model" && ol[0].durum === 529, "akış: model hatası hata olayıyla bildirilir");
+  // ses tanımanın öbür tahminleri modele not olarak gider; ön istek önbelleğe alınır
+  ak = istekler.length; model = g => ({ ok: true, json: async () => ({ content: [{ type: "text", text: "Sence hangisi sütten yapılır?" }] }) });
+  await iste({ baglam: B, mesajlar: [{ rol: "ben", metin: "hangi si süt" }], duyulan: ["hangisi süt", "hangi si süt", "hangisi sütten", "dördüncü"] }, { headers: { "x-forwarded-for": "10.2.0.6" } });
+  const dm = JSON.parse(istekler[ak].o.body).messages;
+  dogru(dm.length === 1 && dm[0].content.startsWith("hangi si süt\n(Not: bu mesaj konuşmadan yazıya çevrildi.") && /«hangisi süt» ya da «hangisi sütten»/.test(dm[0].content) && !/dördüncü/.test(dm[0].content), "ses tanımanın öbür tahminleri (en çok iki, asıl sözden farklı) modele not olarak eklenir");
+  dogru((await iste(null, { method: "OPTIONS" })).headers.get("access-control-max-age") === "7200", "ön istek iki saat önbelleğe alınır (her soruda yinelenmez)");
+
+  // Site tarafı: akışlı yanıtı okur, her parçayı bildirir
+  const akisYaniti = parcalar => new Response(new ReadableStream({ start(d) { parcalar.forEach(x => d.enqueue(kodla.encode("data: " + JSON.stringify(x) + "\n\n"))); d.close(); } }), { status: 200, headers: { "content-type": "text/event-stream; charset=utf-8" } });
+  const giden2 = []; let cevap2 = () => akisYaniti([{ p: "Gökyüzü mavi görünür," }, { p: "çünkü ışık saçılır." }, { bitti: true, yanit: "Gökyüzü mavi görünür, çünkü ışık saçılır." }]);
+  const A8 = yukle({ fetch: async (u, o) => { giden2.push(JSON.parse(o.body)); return cevap2(); } }); A8.hazirla();
+  const gelenParca = [];
+  y = await A8.sor(MERAK, [{ rol: "ben", metin: "Gökyüzü neden mavi?" }], (t, parca) => gelenParca.push([t, parca]), undefined, { duyulan: ["gök yüzü neden mavi"] });
+  dogru(y === "Gökyüzü mavi görünür, çünkü ışık saçılır." && gelenParca.length === 2 && gelenParca[0][0] === "Gökyüzü mavi görünür," && gelenParca[0][1] === "Gökyüzü mavi görünür," && gelenParca[1][0] === y && gelenParca[1][1] === "çünkü ışık saçılır."
+    && giden2[0].akis === true && giden2[0].duyulan[0] === "gök yüzü neden mavi", "site: akışlı yanıt parça parça okunur; her parçada o ana kadarki yazı ve yeni parça bildirilir; öbür tahminler uca gider");
+  cevap2 = () => akisYaniti([{ hata: "model", durum: 529 }]);
+  const e8 = await A8.sor(MERAK, [{ rol: "ben", metin: "a" }]).then(() => null, e => e);
+  dogru(e8 && e8.code === "sunucu" && e8.durum === 529, "site: akış içindeki hata olayı hata olarak döner");
+  // Site: ses tanıma kesinleşen sözle birlikte öbür tahminleri ve güveni bildirir
+  const A9 = yukle({ fetch: async () => cevap(), webkitSpeechRecognition: SR, SpeechSynthesisUtterance: function (m) { this.text = m; }, speechSynthesis: { getVoices: () => sesler, cancel() {}, speak(u) { soylenen.push(u); setTimeout(() => { u.onstart && u.onstart(); setTimeout(() => u.onend && u.onend(), 3); }, 0); } } });
+  A9.hazirla(); const dk9 = A9.dikte(); let kesin9 = null; dk9.onFinal(x => { kesin9 = x; });
+  const t9 = tanima.length; await dk9.start();
+  tanima[t9].onresult({ resultIndex: 0, results: [Object.assign([{ transcript: "ay neden büyür", confidence: 0.83 }, { transcript: "ay neden büyür" }, { transcript: "hay neden büyür" }, { transcript: "ay neden böyle" }], { isFinal: true })] });
+  dogru(tanima[t9].maxAlternatives === 3 && kesin9 && kesin9.text === "ay neden büyür" && kesin9.guven === 0.83 && kesin9.secenek.join("|") === "hay neden büyür|ay neden böyle", "site: ses tanıma üç tahmin ister; kesinleşen sözle öbür tahminleri ve güveni bildirir");
+  // Site: cihaz sesiyle akışlı söz. Parçalar geldikçe söylenir, bitir() ile kapanır
+  A9.sesSec("cihaz"); const s9 = soylenen.length, o9 = [];
+  const ak9 = A9.okuAkis({ basla: () => o9.push("basla"), duzey: () => {} });
+  ak9.ekle("Gökyüzü mavi görünür,"); await new Promise(r => setTimeout(r, 160));
+  const ara9 = soylenen.length - s9; ak9.ekle("çünkü ışık saçılır. Sence gün batarken gök neden kızarır?"); ak9.bitir();
+  const r9 = await ak9.soz;
+  dogru(ara9 === 1 && soylenen.length - s9 === 2 && soylenen[s9].text === "Gökyüzü mavi görünür," && /^çünkü ışık saçılır\. Sence .*kızarır\?$/.test(soylenen[s9 + 1].text) && o9.join() === "basla" && Object.keys(r9).length === 0, "site: akışlı söz ilk parçayı beklemeden söyler, sonra gelenleri sırayla söyler, kapanınca çözülür: " + (soylenen.length - s9) + " söz");
+  const ak10 = A9.okuAkis({}); ak10.bitir(); dogru((await ak10.soz).sessiz === true, "site: hiç parça gelmeden kapanan akışlı söz sessiz sayılır");
+  // Claude'daki kopya: sayfanın sesi bütün yazıyı okur; parçalar biriktirilir, kapanınca okunur
+  okunan = null; const ak2 = A2.okuAkis({}); ak2.ekle("Bir."); ak2.ekle("İki."); const once2 = okunan; ak2.bitir(); await ak2.soz;
+  dogru(once2 === null && okunan && okunan[0] === "Bir. İki." && okunan[1].rate === 0.9, "Claude'daki kopyada akışlı söz parçaları biriktirir, kapanınca hepsini okur");
   console.log("asistan: " + say + " denetim, " + (hata.length ? hata.length + " hata" : "sorun yok"));
   process.exit(hata.length ? 1 : 0);
 })();

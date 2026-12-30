@@ -21,8 +21,10 @@ SES = """try { localStorage.setItem('ko-tanitim', '1') } catch (e) {}
 window.__tanima = []; window.__soylenen = []; window.__soz = '';
 class SahteTanima {
   constructor() { window.__tanima.push(this); }
-  start() { setTimeout(() => { this.onstart && this.onstart(); const soz = window.__soz; window.__soz = '';
-    setTimeout(() => { if (soz && this.onresult) this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: soz }], { isFinal: true })] }); this.onend && this.onend(); }, 60); }, 10); }
+  // __soz: bu dinlemede duyulacak söz (yoksa __sozSira'dan sıradaki); __sozAyar: { secenek: öbür tahminler, guven: 0-1 }
+  start() { setTimeout(() => { this.onstart && this.onstart(); const soz = window.__soz || (window.__sozSira && window.__sozSira.shift()) || ''; window.__soz = '';
+    const ayar = window.__sozAyar || {}, tahmin = [{ transcript: soz, confidence: ayar.guven == null ? 0.9 : ayar.guven }].concat((ayar.secenek || []).map(t => ({ transcript: t, confidence: 0.4 })));
+    setTimeout(() => { if (soz && this.onresult) this.onresult({ resultIndex: 0, results: [Object.assign(tahmin, { isFinal: true })] }); this.onend && this.onend(); }, 60); }, 10); }
   stop() {} abort() {}
 }
 window.SpeechRecognition = window.webkitSpeechRecognition = SahteTanima;
@@ -103,12 +105,13 @@ with sync_playwright() as pw:
 with sync_playwright() as pw:
     b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780}, service_workers="block")
     c.add_init_script(SES)
-    p = c.new_page(); js = []; gelen = []
+    p = c.new_page(); js = []; gelen = []; isinma = []
     p.on("pageerror", lambda e: js.append(str(e)[:200]))
     CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey, x-client-info", "access-control-allow-methods": "POST, OPTIONS"}
     def uc(route):
         r = route.request
         if r.method == "OPTIONS": return route.fulfill(status=204, headers=CORS)
+        if r.method == "GET": isinma.append(1); return route.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"hazir": True}))   # pencere açılınca uç ısıtılır
         gelen.append({"apikey": r.headers.get("apikey", ""), "govde": r.post_data_json})
         if len(gelen) == 1: return route.fulfill(status=503, headers=CORS, content_type="application/json", body=json.dumps({"hata": "anahtar yok"}))
         route.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"yanit": "Sence bu soruda bizden ne isteniyor?"}, ensure_ascii=False))
@@ -129,6 +132,7 @@ with sync_playwright() as pw:
     p.fill(".asistan-form .girdi", "Nereden başlamalıyım?"); p.locator(".asistan-form .go").click(); p.wait_for_timeout(600)
     dogru("ne isteniyor" in p.locator(".msj.tavus").last.inner_text(), "site: sunucu yanıt verince pencerede görünür")
     g = gelen[-1] if gelen else {"apikey": "", "govde": {}}
+    dogru(len(isinma) == 1, "site: pencere açılınca sunucu ucu bir kez ısıtılır (modele gitmeyen istek): " + str(len(isinma)))
     dogru(len(gelen) == 2 and g["apikey"].startswith("sb_publishable_") and g["govde"]["baglam"]["dogru"] in g["govde"]["baglam"]["secenekler"] and g["govde"]["mesajlar"][-1]["metin"] == "Nereden başlamalıyım?", "site: uca herkese açık anahtar, soru bilgisi ve konuşma gider")
     dogru(p.locator(".asistan-mik").count() == 1 and p.locator(".asistan-alt .suz", has_text="Sesli oku").count() == 1 and p.locator(".canli-dug").count() == 1, "site: mikrofon, sesli okuma ve canlı konuşma düğmeleri var")
     # konuşarak yazma: söz yazı kutusuna düşer, kendiliğinden gönderilmez
@@ -139,12 +143,20 @@ with sync_playwright() as pw:
     # canlı konuşmadan önce ses sorulur (ilk kez): Bilge'nin kendi sesi (indirilir) ya da cihazın sesi
     p.locator(".canli-dug").click(); p.wait_for_timeout(200)
     dogru(p.locator(".asistan-seskutu .sessec").count() == 2 and "MB" in p.locator(".asistan-seskutu .sessec").first.inner_text() and not p.locator(".asistan-canli").is_visible(), "site: canlı konuşmadan önce ses sorulur; kendi sesinin indirme boyutu yazar")
-    p.evaluate("window.__soz = 'bir ipucu verir misin'"); p.locator(".asistan-seskutu .sessec", has_text="Cihazın sesi").click(); p.wait_for_timeout(150)
+    p.evaluate("window.__soz = 'bir ipucu verir misin'; window.__sozAyar = { secenek: ['bir ipucu ver misin', 'bir ipucu verir misin', 'biri pucu verir misin'], guven: 0.92 }")
+    # şeridin durumları sırayla kaydedilir: mikrofon açılırken "bekle", açılınca "dinle" ("Dinliyorum"), söz gidince "dusun"
+    p.evaluate("""() => { window.__hal = []; const e = document.querySelector('.asistan-canli'); new MutationObserver(() => { const h = e.dataset.hal + ':' + e.querySelector('.canli-durum').textContent.slice(0, 10); if (window.__hal[window.__hal.length - 1] !== h) window.__hal.push(h); }).observe(e, { attributes: true, childList: true, subtree: true, characterData: true }); }""")
+    p.locator(".asistan-seskutu .sessec").last.click(); p.wait_for_timeout(150)
+    hal = p.evaluate("window.__hal")
+    dogru(len(hal) >= 3 and hal[0].startswith("bekle:Mikrofon") and hal[1].startswith("dinle:Dinliyorum") and hal[2].startswith("dusun:"), "site: 'Dinliyorum' yazısı mikrofon açılınca çıkar (önce 'Mikrofon açılıyor'), söz gidince 'düşünüyor' olur: " + str(hal[:4]))
     dogru(p.locator(".asistan-canli").is_visible() and p.locator(".canli-dug").get_attribute("aria-pressed") == "true" and p.evaluate("localStorage.getItem('ko-bilge-ses')") == "cihaz", "site: ses seçilince canlı konuşma açılır, durum şeridi görünür, seçim saklanır")
     dogru(p.locator(".bilge-sahne").is_visible() and p.locator(".bilge-bust .bk-kat").count() == 4 and not p.locator(".asistan-form").is_visible(), "site: canlı konuşmada Bilge sahnede görünür, yazı kutusu gizlenir")
     p.wait_for_timeout(500)
     dogru(p.locator(".msj.ben").last.inner_text() == "bir ipucu verir misin" and "ne isteniyor" in p.locator(".msj.tavus").last.inner_text() and p.evaluate("__soylenen").count("Sence bu soruda bizden ne isteniyor?") == 1, "site: canlı konuşmada söylenen söz gönderilir, yanıt sesli söylenir")
+    g = gelen[-1]["govde"]
+    dogru(g.get("akis") is True and g.get("duyulan") == ["bir ipucu ver misin", "biri pucu verir misin"], "site: yanıt akışlı istenir; sesle sorulunca ses tanımanın öbür tahminleri de gider: " + str(g.get("duyulan")))
     dogru(p.evaluate("__tanima.length") >= 3, "site: yanıt bitince yeniden dinlemeye geçer")
+    p.evaluate("window.__sozAyar = null")
     p.wait_for_timeout(1400)
     dogru(not p.locator(".asistan-canli").is_visible() and "duyamadım" in p.locator(".asistan-not").inner_text() and p.locator(".canli-dug").get_attribute("aria-pressed") == "false", "site: iki kez üst üste söz duyulmazsa canlı konuşma kapanır")
     dogru(not p.locator(".bilge-sahne").is_visible() and p.locator(".asistan-form").is_visible() and p.locator(".bilge-bust .bk-dur").evaluate("e => e.complete && e.naturalWidth > 0"), "site: canlı konuşma kapanınca sahne gizlenir, yazı kutusu geri gelir; büst resmi yüklenmiş")
@@ -168,6 +180,14 @@ with sync_playwright() as pw:
     p.locator(".asistan-kapat").click(); n = p.evaluate("__tanima.length"); p.evaluate("window.__soz = 'ay neden büyür'"); p.locator(".bilgesor-mik").click(); p.wait_for_timeout(300)
     dogru(p.locator(".asistan.merak").count() == 1 and p.evaluate("__tanima.length") == n + 1 and p.locator(".asistan-form .girdi").input_value() == "ay neden büyür", "site: kutudaki mikrofon pencereyi dinleyerek açar")
     if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_merak_{gen}.png")
+    # canlı konuşmada ses tanıma sözden emin değilse (güven çok düşük) bir kez yeniden söylemesi istenir; ikincisinde olduğu gibi gönderilir
+    p.fill(".asistan-form .girdi", ""); n = len(gelen); ben = p.locator(".msj.ben").count()
+    p.evaluate("window.__sozSira = ['ay neden', 'ay neden büyür']; window.__sozAyar = { guven: 0.12 }; window.__soylenen.length = 0")
+    p.locator(".canli-dug").click(); p.wait_for_timeout(900)
+    soylenen = p.evaluate("__soylenen")
+    dogru(sum("Tam duyamadım" in x for x in soylenen) == 1 and len(gelen) == n + 1 and p.locator(".msj.ben").count() == ben + 1, "site: güven çok düşükse söz gönderilmez, Bilge bir kez yeniden söylemesini ister: " + str(soylenen))
+    dogru(gelen[-1]["govde"]["mesajlar"][-1]["metin"] == "ay neden büyür" and p.locator(".msj.ben").last.inner_text() == "ay neden büyür", "site: ikinci söyleyişte söz olduğu gibi gönderilir")
+    p.evaluate("window.__sozAyar = null; (() => { const b = [...document.querySelectorAll('.asistan-canli .suz')].find(x => x.offsetParent); if (b) b.click(); })()"); p.wait_for_timeout(150)   # açık kaldıysa kapat
     dogru(not js, "site: sayfa hatası yok: " + " | ".join(js[:2]))
     # deneme kapalıyken hiçbir şey yok, uca istek gitmez
     once = len(gelen); p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/"); p.wait_for_timeout(800)

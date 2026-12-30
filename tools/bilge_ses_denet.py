@@ -20,7 +20,7 @@ window.__tanima = []; window.__soz = ''; window.__cal = []; window.__biten = 0; 
 class SahteTanima {
   constructor() { window.__tanima.push(this); }
   start() { setTimeout(() => { this.onstart && this.onstart(); const soz = window.__soz; window.__soz = '';
-    setTimeout(() => { if (soz && this.onresult) this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: soz }], { isFinal: true })] }); this.onend && this.onend(); }, 600); }, 10); }
+    setTimeout(() => { if (soz && this.onresult) { window.__kesin = performance.now(); this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: soz, confidence: 0.9 }], { isFinal: true })] }); } this.onend && this.onend(); }, 600); }, 10); }
   stop() {} abort() {}
 }
 window.SpeechRecognition = window.webkitSpeechRecognition = SahteTanima;
@@ -30,7 +30,7 @@ Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { 
 const oyna = HTMLMediaElement.prototype.play, izlenen = new WeakSet();
 HTMLMediaElement.prototype.play = function () { const el = this;
   if (!izlenen.has(el)) { izlenen.add(el); el.addEventListener('ended', () => { window.__biten++; });
-    el.addEventListener('playing', () => { window.__cal.push({ sn: el.duration, uretilen: String(el.src).startsWith('blob:') }); }); }
+    el.addEventListener('playing', () => { window.__cal.push({ sn: el.duration, uretilen: String(el.src).startsWith('blob:'), t: performance.now() }); }); }
   return oyna.apply(el, arguments); };
 // Gaga katmanlarının açıldığı kareleri say
 setInterval(() => { const k = [...document.querySelectorAll('.bilge-bust .bk-kat:not(.bk-goz)')]; if (k.some(e => e.style.opacity === '1')) window.__gaga++; }, 40);"""
@@ -49,7 +49,16 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda e: js.append(str(e)[:300]))
     p.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and js.append(m.text[:300]))
     CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey, x-client-info", "access-control-allow-methods": "POST, OPTIONS"}
-    p.route("**/functions/v1/tavus-asistan", lambda r: r.fulfill(status=204, headers=CORS) if r.request.method == "OPTIONS" else r.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"yanit": YANIT}, ensure_ascii=False)))
+    # Sunucu ucu akışlı yanıt verir (text/event-stream): ilk parça ilk virgülde, sonrakiler cümle sonunda
+    PARCA = ["Gökyüzü mavi görünür,", "çünkü güneş ışığı havada saçılır.", "Sence gün batarken gökyüzü neden kızarır?"]
+    AKIS = "".join("data: " + json.dumps({"p": x}, ensure_ascii=False) + "\n\n" for x in PARCA) + "data: " + json.dumps({"bitti": True, "yanit": YANIT}, ensure_ascii=False) + "\n\n"
+    istek = []
+    def uc(r):
+        if r.request.method == "OPTIONS": return r.fulfill(status=204, headers=CORS)
+        if r.request.method == "GET": return r.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"hazir": True}))
+        istek.append(r.request.post_data_json)
+        r.fulfill(status=200, headers=CORS, content_type="text/event-stream; charset=utf-8", body=AKIS)
+    p.route("**/functions/v1/tavus-asistan", uc)
     p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)
     # 0 sayfa yalıtımı: ilk girişte service worker kaydolur ve sayfa bir kez yenilenir
     yalitik = False
@@ -91,8 +100,14 @@ with sync_playwright() as pw:
     p.wait_for_timeout(900)
     if cek: p.screenshot(path=f"{cek}/canli_konus_{gen}.png")
     p.wait_for_function("document.querySelector('.bilge-sahne').dataset.hal === 'dinle'", timeout=180000); toplam = time.time() - t1
-    cal = [x for x in p.evaluate("window.__cal") if x["uretilen"] and x["sn"] > 0.3]; ses = sum(x["sn"] for x in cal)   # oyunun kendi ses kilidi (sessiz MP3) sayılmaz
-    dogru(len(cal) == 3 and p.evaluate("window.__biten") >= 3 and 5 < ses < 14, f"yanıt üç parça olarak (uzun ilk cümle virgülünden bölünür) çalınır ve biter: {len(cal)} ses, {ses:.1f} sn; " + ", ".join(f"{x['sn']:.2f}" for x in cal))
+    hepsi = [x for x in p.evaluate("window.__cal") if x["uretilen"] and x["sn"] > 0.3]   # oyunun kendi ses kilidi (sessiz MP3) sayılmaz
+    dolgu = p.evaluate("ASISTAN.sesDurum().dolgu"); kesin = p.evaluate("window.__kesin")
+    # Hazır kısa söz (yanıt hazırlanırken söylenen) ilk sırada çalar; gerisi yanıtın parçalarıdır.
+    cal = hepsi[dolgu:]; ses = sum(x["sn"] for x in cal)
+    ilkHer = (hepsi[0]["t"] - kesin) / 1000 if hepsi else -1; ilkYanit = (cal[0]["t"] - kesin) / 1000 if cal else -1
+    dogru(len(cal) == 3 and p.evaluate("window.__biten") >= 3 and 5 < ses < 14, f"yanıt üç parça olarak (sunucudan geldiği gibi) çalınır ve biter: {len(cal)} ses, {ses:.1f} sn; " + ", ".join(f"{x['sn']:.2f}" for x in cal))
+    dogru(dolgu in (0, 1) and (dolgu == 0 or (0.3 < hepsi[0]["sn"] < 1.4 and ilkHer < 1.2)), f"yanıt geç hazırlanırsa Bilge önce kısa bir söz söyler: {dolgu} söz, söz kesinleştikten {ilkHer:.2f} sn sonra")
+    dogru(istek and istek[-1].get("akis") is True, "yanıt akışlı istenir")
     dogru(p.evaluate("window.__gaga") > 20, "konuşurken gaga açılıp kapanır: " + str(p.evaluate("window.__gaga")) + " kare")
     dogru(p.evaluate("[...document.querySelectorAll('.bilge-bust img')].every(i => i.complete && i.naturalWidth > 0)"), "büst ve katman resimleri yüklenir")
     dogru(YANIT[:20] in p.locator(".msj.tavus").last.inner_text() and "Ses çıkmadı" not in p.locator(".asistan-not").inner_text(), "yanıt yazıyla da görünür; ses uyarısı yok")
@@ -108,6 +123,6 @@ with sync_playwright() as pw:
     p.locator(".asistan-kapat").click(); p.wait_for_timeout(300)
     dogru(not js, "sayfa hatası yok: " + " | ".join(js[:3]))
     oran = p.evaluate("ASISTAN.sesDurum().oran")
-    print(f"bilge sesi ({gen} px{', tek iş parçacığı' if tek else ', ' + str(isS) + ' iş parçacığı'}): " + (str(len(hat)) + " hata" if hat else "sorun yok") + f"; üretim/ses oranı {oran}; kurulum {kurulum:.1f} sn, yanıttan ilk sese {ilkSes:.1f} sn, {ses:.1f} sn'lik yanıt {toplam:.1f} sn'de söylendi; yenilenen sayfada dokunuştan ilk sese {ikinci:.1f} sn")
+    print(f"bilge sesi ({gen} px{', tek iş parçacığı' if tek else ', ' + str(isS) + ' iş parçacığı'}): " + (str(len(hat)) + " hata" if hat else "sorun yok") + f"; üretim/ses oranı {oran}; söz kesinleştikten ilk sese {ilkHer:.1f} sn, yanıtın ilk sözüne {ilkYanit:.1f} sn; kurulum {kurulum:.1f} sn, yanıttan ilk sese {ilkSes:.1f} sn, {ses:.1f} sn'lik yanıt {toplam:.1f} sn'de söylendi; yenilenen sayfada dokunuştan ilk sese {ikinci:.1f} sn")
     b.close()
 sys.exit(1 if hat else 0)

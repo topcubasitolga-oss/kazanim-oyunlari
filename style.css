@@ -1385,6 +1385,8 @@ img.adim-resim { padding: 8px 12px 0; }
 .asistan-canli[hidden] { display: none; }
 .asistan-canli[data-hal="dusun"] { background: var(--orta-zemin); color: var(--orta-yazi); }
 .asistan-canli[data-hal="konus"] { background: var(--sis); color: var(--murekkep); }
+.asistan-canli[data-hal="bekle"] { background: var(--sis); color: var(--murekkep-2); }
+.asistan-canli[data-hal="bekle"] .canli-isik { animation: none; opacity: .4; }
 .asistan-canli .suz { flex: none; height: 36px; padding: 0 14px; font-size: 13px; color: var(--murekkep); }
 .canli-durum { flex: 1; min-width: 0; }
 .canli-isik { flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; animation: canli-isik 1.1s ease-in-out infinite; }

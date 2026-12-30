@@ -7,7 +7,7 @@ ve 6 kHz üstündeki enerjinin payını (hışırtı ölçüsü) yazar. 30 Aral�
 import json, os, sys, unicodedata, wave
 import numpy as np, onnxruntime as ort
 M = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'ses', 'm') + os.sep
-CIKTI = sys.argv[1] if len(sys.argv) > 1 else None
+CIKTI = sys.argv[1] if __name__ == "__main__" and len(sys.argv) > 1 else None
 ayar = json.load(open(M + 'tts.json'))
 dizin = np.fromfile(M + 'unicode_indexer.bin', dtype=np.int32)
 ham = open(M + 'voice.bin', 'rb').read()
@@ -49,21 +49,22 @@ def yaz(ad, w, hz):
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(hz)
         k = min(2.6, 0.9 / max(1e-4, float(np.abs(w).max())))
         f.writeframes((np.clip(w * k, -1, 1) * 32767).astype(np.int16).tobytes())
-C = ["Gökyüzü mavi görünür, çünkü güneş ışığı havada saçılır.", "Sence gün batarken gökyüzü neden kızarır?", "Üç elma ile iki elmayı toplarsak beş elma eder."]
-ADIM = [2, 3, 4, 5, 8, 12]
-son = {a: [] for a in ADIM}; gurultu = {a: [] for a in ADIM}
-for ci, c in enumerate(C):
-    for tohum in (11, 23, 37):
-        ses = {a: uret(c, a, tohum) for a in ADIM}
-        ref = mel(*ses[12])
-        for a in ADIM:
-            m_ = mel(*ses[a]); k = min(len(m_), len(ref))
-            guc = ref[:k].max(axis=1); sesli = guc > guc.max() - 45          # sessiz kareler sayılmaz
-            son[a].append(float(np.abs(m_[:k][sesli] - ref[:k][sesli]).mean()))
-            # yüksek frekans gürültüsü: 6 kHz üstü enerjinin payı (dB)
-            w, hz = ses[a]; X = np.abs(np.fft.rfft(w)) ** 2; f = np.fft.rfftfreq(len(w), 1 / hz)
-            gurultu[a].append(float(10 * np.log10(X[f > 6000].sum() / X.sum())))
-        if CIKTI and ci == 0 and tohum == 11:
-            for a in ADIM: yaz(os.path.join(CIKTI, 'adim_%02d.wav' % a), *ses[a])
-print('adım | 12 adımlı sese ortalama mel uzaklığı (dB) | 6 kHz üstü enerji payı (dB)')
-for a in ADIM: print('%4d | %5.2f ± %.2f | %6.1f' % (a, np.mean(son[a]), np.std(son[a]), np.mean(gurultu[a])))
+if __name__ == "__main__":
+    C = ["Gökyüzü mavi görünür, çünkü güneş ışığı havada saçılır.", "Sence gün batarken gökyüzü neden kızarır?", "Üç elma ile iki elmayı toplarsak beş elma eder."]
+    ADIM = [2, 3, 4, 5, 8, 12]
+    son = {a: [] for a in ADIM}; gurultu = {a: [] for a in ADIM}
+    for ci, c in enumerate(C):
+        for tohum in (11, 23, 37):
+            ses = {a: uret(c, a, tohum) for a in ADIM}
+            ref = mel(*ses[12])
+            for a in ADIM:
+                m_ = mel(*ses[a]); k = min(len(m_), len(ref))
+                guc = ref[:k].max(axis=1); sesli = guc > guc.max() - 45          # sessiz kareler sayılmaz
+                son[a].append(float(np.abs(m_[:k][sesli] - ref[:k][sesli]).mean()))
+                # yüksek frekans gürültüsü: 6 kHz üstü enerjinin payı (dB)
+                w, hz = ses[a]; X = np.abs(np.fft.rfft(w)) ** 2; f = np.fft.rfftfreq(len(w), 1 / hz)
+                gurultu[a].append(float(10 * np.log10(X[f > 6000].sum() / X.sum())))
+            if CIKTI and ci == 0 and tohum == 11:
+                for a in ADIM: yaz(os.path.join(CIKTI, 'adim_%02d.wav' % a), *ses[a])
+    print('adım | 12 adımlı sese ortalama mel uzaklığı (dB) | 6 kHz üstü enerji payı (dB)')
+    for a in ADIM: print('%4d | %5.2f ± %.2f | %6.1f' % (a, np.mean(son[a]), np.std(son[a]), np.mean(gurultu[a])))

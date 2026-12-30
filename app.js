@@ -938,6 +938,7 @@
     const gecmis = [], benSay = () => gecmis.filter(x => x.rol === "ben").length;
     let bekliyor = false, sesli = false, kesin = "";   // kesin: konuşarak yazarken kesinleşen sözler
     let dinliyor = false, canli = false, bos = 0;       // canli: canlı konuşma açık; bos: üst üste duyulmayan dinleme sayısı
+    let sonSecenek = [], sonGuven = 0, tekrarIstendi = false;   // ses tanımanın son sözdeki öbür tahminleri ve güveni; "bir daha söyle" bir kez istenir
     let bust = null, sesInik = null, yavasDendi = false; // bust: sahnedeki konuşan Bilge; sesInik: ses dosyaları bu cihaza indirilmiş mi
     const d = ASISTAN.dikte();
     const akis = h("div.asistan-akis", { "aria-live": "polite" });
@@ -952,20 +953,27 @@
     // Canlı konuşmanın sahnesi: Bilge'nin büstü; dinlerken halka, düşünürken üç nokta, konuşurken oynayan gaga.
     const sahne = h("div.bilge-sahne", { hidden: "" }, h("i.bs-halka", { "aria-hidden": "true" }), h("span.bs-nokta", { "aria-hidden": "true" }, h("i"), h("i"), h("i")));
     const canliYaz = (t, hal) => { canliDurum.textContent = t; canliSerit.dataset.hal = hal; sahne.dataset.hal = hal; if (bust && hal !== "konus") bust.agiz(0); };
-    // Yanıtı sesli söyler: oyunun kendi sesi susar; ses gerçekten başlayınca durum "konuşuyor" olur, gaga ses düzeyiyle oynar.
-    const konus = async y => {
-      SES.stop();
-      const r = await ASISTAN.oku(y, { basla: () => { if (canli && asistanEl === kutu) canliYaz(AD + " konuşuyor…", "konus"); }, duzey: v => { if (bust) bust.agiz(v); } });
+    // Sesli yanıt: oyunun kendi sesi susar; ses gerçekten başlayınca durum "konuşuyor" olur, gaga ses düzeyiyle oynar.
+    // dolgu: canlı konuşmada yanıt hazırlanırken Bilge kısa bir söz söyler (kendi sesi seçiliyse).
+    const sozOlay = dolgu => ({ dolgu, basla: () => { if (canli && asistanEl === kutu) canliYaz(AD + " konuşuyor…", "konus"); }, duzey: v => { if (bust) bust.agiz(v); } });
+    const sozSonu = r => {
       if (asistanEl !== kutu) return r;
       if (bust) bust.agiz(0);
       const sd = ASISTAN.sesDurum();
       if (r && (r.sessiz || r.hata)) uyari.textContent = sitede && sd.secili === "model" && r.hata ? AD + "'nin sesi açılamadı. Ses ayarından cihazın sesini seçebilirsin." : "Ses çıkmadı. Cihazının sesini aç; yine olmazsa Ses ayarından öbür sesi dene.";
       else if (sitede && sd.yavas && sd.cihaz && !yavasDendi) {
         yavasDendi = true;
-        uyari.replaceChildren("Bu cihaz " + AD + "'nin sesini yavaş üretiyor. ", h("button.metindug", { type: "button", onclick: () => { ASISTAN.sesSec("cihaz"); uyari.textContent = "Cihazın sesine geçildi."; } }, "Cihazın sesine geç"));
+        uyari.replaceChildren(AD + "'nin kendi sesi bu cihazda cümle aralarında bekletiyor. En hızlısı cihazın sesi. ", h("button.metindug", { type: "button", onclick: () => { ASISTAN.sesSec("cihaz"); uyari.textContent = "Cihazın sesine geçildi."; } }, "Cihazın sesine geç"));
       }
       return r;
     };
+    // Akışlı söz: yanıt sunucudan parça parça gelirken parçalar ekle() ile verilir (ilk cümle beklemeden söylenir), bitir() ile kapanır.
+    const konusAkis = () => {
+      SES.stop();
+      const a = ASISTAN.okuAkis(sozOlay(canli)); let say = 0;
+      return { ekle: m => { say++; a.ekle(m); }, bitir: () => a.bitir(), say: () => say, soz: a.soz.then(sozSonu) };
+    };
+    const konus = y => { const k = konusAkis(); k.ekle(y); k.bitir(); return k.soz; };
     /* Ses seçimi (sitede). Bilge'nin kendi sesi ilk kullanımda bir kez iner; cihazın sesi hemen başlar. sonra(): seçimden sonra yapılacak iş
        (sesli okumayı ya da canlı konuşmayı açmak). İndirme bitince "Başla" düğmesi çıkar: dinleme ve ses bir dokunuşla başlamalıdır. */
     const sesKutu = h("div.asistan-seskutu", { hidden: "" });
@@ -991,8 +999,8 @@
       };
       sesKutu.replaceChildren(h("b.seskutu-bas", AD + " hangi sesle konuşsun?"),
         sd.model ? h("button.sessec", { type: "button", onclick: modelSec }, h("b", AD + "'nin kendi sesi"),
-          h("small", sesInik ? "Yapay zekâ sesi. Bu cihaza indirilmiş; birkaç saniyede açılır." : "Yapay zekâ sesi, doğal tınılı. Bir kez " + sd.boyut + " MB iner (Wi-Fi ile indir), sonra hep hazır.")) : null,
-        sd.cihaz ? h("button.sessec", { type: "button", onclick: cihazSec }, h("b", "Cihazın sesi"), h("small", "Hemen başlar. Ses cihaza göre değişir.")) : null,
+          h("small", sesInik ? "Yapay zekâ sesi, doğal tınılı. Bu cihaza indirilmiş. Yanıta cihazın sesinden geç başlar." : "Yapay zekâ sesi, doğal tınılı. Bir kez " + sd.boyut + " MB iner (Wi-Fi ile indir). Yanıta cihazın sesinden geç başlar.")) : null,
+        sd.cihaz ? h("button.sessec", { type: "button", onclick: cihazSec }, h("b", "Cihazın sesi"), h("small", "En hızlı yanıt. İndirme yok; ses cihaza göre değişir.")) : null,
         h("button.metindug", { type: "button", onclick: sesKapat }, "Vazgeç"));
       sesKutu.hidden = false; sesKutu.scrollIntoView({ block: "nearest" });
     }
@@ -1007,19 +1015,23 @@
       sesSor(sonra);
     }
     if (sitede) ASISTAN.sesOnbellekte().then(v => { sesInik = !!v; });
-    async function gonder(ham) {
+    async function gonder(ham, ek) {
       const metin = ASISTAN.temizle(ham);
       if (!metin || bekliyor || benSay() >= ASISTAN.EN_COK_MESAJ) return;
       bekliyor = true; giris.value = ""; hazir.hidden = true; gonderDug.disabled = true;
       gecmis.push({ rol: "ben", metin }); balon("ben", metin);
       const e = balon("tavus.bekle", AD + " düşünüyor…");
       if (canli) canliYaz(AD + " düşünüyor…", "dusun");
+      // Sesli yanıt açıksa (canlı konuşma ya da sesli okuma) yanıt gelirken söylenmeye başlar: sunucudan gelen her parça söze eklenir.
+      const k = canli || sesli ? konusAkis() : null;
+      const sozuKes = () => { if (k) { ASISTAN.sus(); k.bitir(); } };
       let y = null;
       let hata = null;
-      try { y = await ASISTAN.sor(b, gecmis.slice(), s => { e.className = "msj tavus"; e.textContent = s; akis.scrollTop = akis.scrollHeight; }); } catch (err) { y = null; hata = err && err.code; }
-      if (asistanEl !== kutu) return;   // pencere bu arada kapandı: yanıt atılır
+      try { y = await ASISTAN.sor(b, gecmis.slice(), (s, parca) => { e.className = "msj tavus"; e.textContent = s; akis.scrollTop = akis.scrollHeight; if (k && parca) k.ekle(parca); }, undefined, ek); } catch (err) { y = null; hata = err && err.code; }
+      if (asistanEl !== kutu) { sozuKes(); return; }   // pencere bu arada kapandı: yanıt atılır
       bekliyor = false; gonderDug.disabled = false; kesin = "";
       if (y == null) {
+        sozuKes();
         gecmis.pop(); e.className = "msj tavus hata";
         e.textContent = hata === "not_granted" ? "Asistan için izin verilmedi; bu sayfada kapalı." : hata === "rate_limited" ? "Çok sık sordun. Biraz bekle, sonra yeniden dene."
           : hata === "anahtar_yok" ? "Asistanın sunucusu kuruldu, ama anahtarı henüz girilmedi. Anahtar girilince burada yanıt vereceğim." : "Şu an yanıt veremiyorum. Biraz sonra yeniden dene.";
@@ -1030,13 +1042,14 @@
       e.className = "msj tavus"; e.textContent = y; gecmis.push({ rol: "tavus", metin: y }); akis.scrollTop = akis.scrollHeight;
       const bitti = benSay() >= ASISTAN.EN_COK_MESAJ;
       if (bitti) { giris.disabled = true; gonderDug.disabled = true; uyari.textContent = merak ? "Şimdilik konuşmamız bu kadar. Merak ettiklerini öğretmenine de sor." : "Bu soru için konuşmamız bu kadar. Şimdi cevabını seç; takılırsan öğretmenine sor."; }
+      if (k) { if (!k.say()) k.ekle(y); k.bitir(); }   // parça gelmediyse (akışsız yanıt) yanıtın tamamı söylenir
       if (canli) {
         // Canlı konuşma: yanıt sesli söylenir, söz bitince yeniden dinlenir (mikrofon Bilge'nin kendi sesini duymasın diye söz bitmeden açılmaz).
-        // Ses hazırlanırken durum "düşünüyor" kalır; ses başlayınca "konuşuyor" olur (konus).
-        await konus(y);
+        // Ses hazırlanırken durum "düşünüyor" kalır; ses başlayınca "konuşuyor" olur (sozOlay).
+        if (k) await k.soz;
         if (asistanEl !== kutu || !canli) return;
         if (bitti) canliKapat(); else dinle();
-      } else { if (sesli) konus(y); if (!bitti) giris.focus(); }
+      } else if (!bitti) giris.focus();
     }
     /* Konuşarak yazma: Claude'daki kopyada sayfanın yeteneği, sitede tarayıcının ses tanıması. Mikrofona basınca dinler, yeniden basınca durur;
        söz yazı kutusuna düşer, öğrenci "Gönder"e basar. İzin verilmezse mikrofon gizlenir, yazmaya devam edilir. */
@@ -1054,22 +1067,44 @@
       const ekle = text => (kesin + " " + String(text == null ? "" : text)).trim().slice(0, ASISTAN.EN_UZUN);
       try {
         d.onPartial(({ text }) => { giris.value = ekle(text); if (canli && giris.value) canliDurum.textContent = "“" + giris.value + "”"; });   // canlı tahmin: bir öncekinin yerine geçer
-        d.onFinal(({ text }) => { kesin = ekle(text); giris.value = kesin; });      // kesinleşen söz: sona eklenir
+        d.onFinal(({ text, secenek, guven }) => {      // kesinleşen söz: sona eklenir
+          kesin = ekle(text); giris.value = kesin;
+          sonSecenek = (secenek || []).map(x => ASISTAN.temizle(x)).filter(Boolean); sonGuven = +guven || 0;
+          if (canli && !bekliyor) canliGonder();   // canlı konuşmada kesinleşen söz beklemeden gönderilir (dinlemenin kapanması beklenmez)
+        });
         d.onState(({ state }) => {
           const once = dinliyor; dinliyor = state === "listening"; mik.classList.toggle("on", dinliyor); mik.setAttribute("aria-pressed", String(dinliyor));
+          // "Dinliyorum" yazısı mikrofon gerçekten açılınca çıkar: daha erken çıkarsa sözün başı kaçar, yanlış anlaşılır.
+          if (canli && dinliyor && !once && !bekliyor) canliYaz("Dinliyorum. Sorunu söyle.", "dinle");
           if (!canli || !once || dinliyor || bekliyor) return;
-          // Canlı konuşmada söz bitti: bir şey duyulduysa gönderilir; iki kez üst üste duyulmazsa canlı konuşma kapanır.
-          const soz = giris.value.trim();
-          if (soz) { bos = 0; gonder(soz); }
-          else if (++bos >= 2) canliKapat("Seni duyamadım. Konuşmak için yeniden dokun.");
+          // Canlı konuşmada dinleme kapandı: kesinleşmeden kalan söz varsa gönderilir; iki kez üst üste duyulmazsa canlı konuşma kapanır.
+          if (canliGonder()) return;
+          if (++bos >= 2) canliKapat("Seni duyamadım. Konuşmak için yeniden dokun.");
           else setTimeout(dinle, 350);
         });
       } catch (err) {}
     }
     function dinle() {
       if (!canli || bekliyor || asistanEl !== kutu) return;
-      kesin = ""; giris.value = ""; canliYaz("Dinliyorum. Sorunu söyle.", "dinle");
+      kesin = ""; giris.value = ""; sonSecenek = []; sonGuven = 0; canliYaz("Mikrofon açılıyor…", "bekle");
       SES.stop(); ASISTAN.sus(); baslat();
+    }
+    // Canlı konuşmada duyulan sözü gönderir. Ses tanıma sözden emin değilse (güven çok düşük) bir kez yeniden söylemesi istenir;
+    // ikinci kez olduğu gibi gönderilir. Ses tanımanın öbür tahminleri de gider: model hangisi anlamlıysa onu esas alır.
+    function canliGonder() {
+      const soz = giris.value.trim();
+      if (!soz || bekliyor) return false;
+      bos = 0;
+      if (dinliyor) durdur();
+      if (sonGuven > 0 && sonGuven < 0.3 && !tekrarIstendi) {
+        tekrarIstendi = true; bekliyor = true; SES.stop();
+        canliYaz("Tam duyamadım. Bir daha söyler misin?", "dusun");
+        ASISTAN.hazirSoz("tekrar", "Tam duyamadım. Bir daha söyler misin?", sozOlay(false)).then(() => { bekliyor = false; if (asistanEl === kutu && canli) { if (bust) bust.agiz(0); dinle(); } });
+        return true;
+      }
+      tekrarIstendi = false;
+      gonder(soz, sonSecenek.length ? { duyulan: sonSecenek.slice(0, 2) } : undefined);
+      return true;
     }
     function canliAc() {
       if (canli || !d || benSay() >= ASISTAN.EN_COK_MESAJ) return;
@@ -1098,6 +1133,7 @@
     const sesAyar = sitede && ASISTAN.sesDurum().model && ASISTAN.sesVar() ? h("button.suz.ses-ayar", { type: "button", onclick: () => { ASISTAN.sus(); sesSor(() => {}); } }, "Ses ayarı") : null;
     const govde = h("div.asistan-govde");
     function ac() {
+      ASISTAN.isit();   // sunucu ucu ilk sorudan önce uyansın
       govde.replaceChildren(sahne, canliSerit, akis, hazir, sesKutu, h("form.asistan-form", { onsubmit: e => { e.preventDefault(); if (sesli) ASISTAN.sesAc(); gonder(giris.value); } }, giris, mik, gonderDug),
         h("div.asistan-alt", uyari, h("span.asistan-ses", sesDug, canliDug, sesAyar)));
       balon("tavus", merak ? "Merhaba! Ben " + ASISTAN.TAM_AD + ". Neyi merak ediyorsun?" : "Merhaba! Ben " + AD + ". Birlikte düşünelim. Soruda nerede takıldın?");
