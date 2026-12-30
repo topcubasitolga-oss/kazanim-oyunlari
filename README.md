@@ -92,6 +92,9 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `tools/kart_resmi.py` | Yarışma kartlarının resimlerini sahne ve karakter dosyalarından derler |
 | `tools/sablon_resmi.py` | Şablon resimlerini 3B çizimlerden iki boyda (`img/o/`) hazırlar; yalnızca bir şablon için: `python3 tools/sablon_resmi.py <çizim klasörü> anlat` |
 | `tools/ses_ui.py` | Yalnızca arayüz cümlelerinin ses paketini günceller |
+| `tools/bilge_ses_denet.py` | Bilge'nin kendi sesini gerçek modelle, tarayıcıda uçtan uca dener: sayfa yalıtımı, indirme, cümlelerin üretilip çalınması, oynayan gaga (`--tek`: yalıtımsız yol) |
+| `tools/yalitik_sunucu.py` | Siteyi yalıtık (COOP, COEP başlıklı) sunan yerel sunucu: sitenin yalıtık hâlini öbür denetimlerle denemek için |
+| `tools/ses_adim.py` | Ses modelinde adım sayısının sese etkisini ölçer (12 adımlı sese göre mel uzaklığı ve hışırtı payı) |
 | `tools/ses_c.py` | Yeni sesin paketlerini (`ses/p/c-*.mp3`, `ses/i/c.json`) Supertonic 3 sesiyle üretir |
 | `tools/ses_topla.js` → `tools/ses_uret.py` → `tools/ses_paket.py` → `tools/ses_denetle.js` | Seslendirme hattı: metinleri topla, seslendir, paketle, denetle |
 | `tools/okunus.py` | Sayı, kesir, saat, birim, işlem ve kısaltmaların okunuşu |
