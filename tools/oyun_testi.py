@@ -103,7 +103,7 @@ async def main():
     W, H = map(int, a.boyut.split("x"))
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        pg = await b.new_page(viewport={"width": W, "height": H}, has_touch=False)
+        pg = await b.new_page(viewport={"width": W, "height": H}, has_touch=False, service_workers="block")   # deneme adresindeki sayfa yalıtımı (sw.js) testi yenilemesin
         hatalar = []
         pg.on("pageerror", lambda e: hatalar.append(str(e)[:300]))
         await pg.add_init_script("window.__HIZ = %s;\n" % a.hiz + BOT)

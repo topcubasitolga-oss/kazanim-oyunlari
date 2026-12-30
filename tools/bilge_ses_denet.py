@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
 """Bilge'nin kendi sesini tarayıcıda uçtan uca dener (deneme adresi): ses seçimi, indirme, modelin kurulması, cümlelerin
 üretilip çalınması, canlı konuşmadaki sahne ve oynayan gaga.
-    python3 tools/bilge_ses_denet.py [genişlik] [ekran görüntüsü klasörü]
+    python3 tools/bilge_ses_denet.py [genişlik] [ekran görüntüsü klasörü] [--tek]
 Yerel sunucu gerekir: python3 -m http.server 8765 --bind 127.0.0.1
+Olağan çalışmada sayfa yalıtımı da denenir: asistan sw.js'i kaydeder, sayfa bir kez kendiliğinden yenilenir, model birkaç iş parçacığıyla kurulur.
+--tek: service worker kapalı; yalıtımsız yol (tek iş parçacığı) denenir.
 Gerçek model indirilir ve çalıştırılır (yaklaşık 160 MB; yerelde birkaç saniye). Asistanın sunucu ucu ve ses tanıma taklit edilir;
 ses gerçek Audio öğesiyle çalınır (başsız tarayıcıda duyulmaz, ama gerçek süresinde akar)."""
 import json, sys, time
 from playwright.sync_api import sync_playwright
 
-gen = int(sys.argv[1]) if len(sys.argv) > 1 else 1280
-cek = sys.argv[2] if len(sys.argv) > 2 else None
+tek = "--tek" in sys.argv
+arg = [a for a in sys.argv[1:] if not a.startswith("--")]
+gen = int(arg[0]) if arg else 1280
+cek = arg[1] if len(arg) > 1 else None
 YANIT = "Gökyüzü mavi görünür, çünkü güneş ışığı havada saçılır. Sence gün batarken gökyüzü neden kızarır?"
 ON = """try { localStorage.setItem('ko-tanitim', '1'); localStorage.setItem('ko-asistan', '2') } catch (e) {}
 window.__tanima = []; window.__soz = ''; window.__cal = []; window.__biten = 0; window.__gaga = 0;
@@ -39,7 +43,7 @@ def dogru(kosul, ad):
 
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780}, device_scale_factor=1)
+    b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780}, device_scale_factor=1, service_workers="block" if tek else "allow")
     c.add_init_script(ON)
     p = c.new_page(); js = []
     p.on("pageerror", lambda e: js.append(str(e)[:300]))
@@ -47,6 +51,18 @@ with sync_playwright() as pw:
     CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey, x-client-info", "access-control-allow-methods": "POST, OPTIONS"}
     p.route("**/functions/v1/tavus-asistan", lambda r: r.fulfill(status=204, headers=CORS) if r.request.method == "OPTIONS" else r.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"yanit": YANIT}, ensure_ascii=False)))
     p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)
+    # 0 sayfa yalıtımı: ilk girişte service worker kaydolur ve sayfa bir kez yenilenir
+    yalitik = False
+    if not tek:
+        for _ in range(40):
+            try:
+                if p.evaluate("self.crossOriginIsolated === true && document.readyState === 'complete'"): yalitik = True; break
+            except Exception:
+                pass
+            p.wait_for_timeout(250)
+        p.wait_for_timeout(700)
+        dogru(yalitik, "sayfa yalıtılır (service worker başlıkları ekler, sayfa bir kez yenilenir)")
+        dogru(p.evaluate("sessionStorage.getItem('ko-yalitim')") == "1" and p.evaluate("!!navigator.serviceWorker.controller"), "yenileme bir kez yapılır, sayfa service worker'ın denetimindedir")
     p.locator(".ust .bilgedug").click(); p.wait_for_timeout(300)
     dogru(p.locator(".asistan.merak").count() == 1 and p.locator(".canli-dug").count() == 1 and p.locator(".ses-ayar").count() == 1, "pencere açılır; canlı konuşma ve ses ayarı düğmeleri var")
     # 1 ses seçimi ve indirme
@@ -62,6 +78,8 @@ with sync_playwright() as pw:
         print("ses hazırlanamadı:", p.locator(".asistan-seskutu").inner_text()[:200], js[:3]); sys.exit(1)
     kurulum = time.time() - t0
     dogru(p.evaluate("ASISTAN.sesDurum().model") == "hazir" and p.evaluate("ASISTAN.sesDurum().secili") == "model", "model kurulur, seçim saklanır")
+    isS = p.evaluate("ASISTAN.sesDurum().is"); cekirdek = p.evaluate("navigator.hardwareConcurrency")
+    dogru(isS == (1 if tek or not yalitik else min(4, cekirdek)), f"iş parçacığı sayısı: {isS} (çekirdek {cekirdek}, yalıtık {yalitik})")
     # 2 canlı konuşma: dinle, yanıtla, kendi sesiyle söyle, yeniden dinle
     p.evaluate("window.__soz = 'gökyüzü neden mavi'"); p.locator(".asistan-seskutu .go", has_text="Başla").click(); p.wait_for_timeout(200)
     dogru(p.locator(".bilge-sahne").is_visible() and p.locator(".bilge-sahne").get_attribute("data-hal") == "dinle", "canlı konuşma açılır: Bilge sahnede, dinliyor")
@@ -89,6 +107,7 @@ with sync_playwright() as pw:
     p.wait_for_function("document.querySelector('.bilge-sahne').dataset.hal === 'konus'", timeout=120000); ikinci = time.time() - t2
     p.locator(".asistan-kapat").click(); p.wait_for_timeout(300)
     dogru(not js, "sayfa hatası yok: " + " | ".join(js[:3]))
-    print(f"bilge sesi ({gen} px): " + (str(len(hat)) + " hata" if hat else "sorun yok") + f"; kurulum {kurulum:.1f} sn, yanıttan ilk sese {ilkSes:.1f} sn, {ses:.1f} sn'lik yanıt {toplam:.1f} sn'de söylendi; yenilenen sayfada dokunuştan ilk sese {ikinci:.1f} sn")
+    oran = p.evaluate("ASISTAN.sesDurum().oran")
+    print(f"bilge sesi ({gen} px{', tek iş parçacığı' if tek else ', ' + str(isS) + ' iş parçacığı'}): " + (str(len(hat)) + " hata" if hat else "sorun yok") + f"; üretim/ses oranı {oran}; kurulum {kurulum:.1f} sn, yanıttan ilk sese {ilkSes:.1f} sn, {ses:.1f} sn'lik yanıt {toplam:.1f} sn'de söylendi; yenilenen sayfada dokunuştan ilk sese {ikinci:.1f} sn")
     b.close()
 sys.exit(1 if hat else 0)

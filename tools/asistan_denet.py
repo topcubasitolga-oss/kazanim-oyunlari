@@ -35,7 +35,7 @@ hat = []
 def dogru(k, ad):
     if not k: hat.append(ad); print("HATA", ad)
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780})
+    b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780}, service_workers="block")
     c.add_init_script(SAHTE); p = c.new_page(); js = []
     p.on("pageerror", lambda e: js.append(str(e)[:200]))
     p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(900)
@@ -101,7 +101,7 @@ with sync_playwright() as pw:
     b.close()
 # İkinci sahne: site (Claude yeteneği yok). Sunucu ucu taklit edilir: önce "anahtar yok", sonra yanıt. Mikrofon, canlı konuşma ve merak modu burada denenir.
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780})
+    b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780}, service_workers="block")
     c.add_init_script(SES)
     p = c.new_page(); js = []; gelen = []
     p.on("pageerror", lambda e: js.append(str(e)[:200]))

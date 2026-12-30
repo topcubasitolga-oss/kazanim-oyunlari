@@ -3,9 +3,11 @@
    Akış resmî örnekle aynıdır (supertone-inc/supertonic, web/helper.js; MIT): süre kestirimi, metin kodlama, gürültüden adım adım arındırma,
    ses üretimi. Model dosyaları (ses/m) k2-fsa/sherpa-onnx'in 8 bitlik dönüşümüdür; ses ve dizin dosyalarının ikili biçimi o projenin
    betiklerindeki gibidir (voice.bin: altı int64 boyut, ardından float32 veriler; unicode_indexer.bin: int32 dizi). Lisanslar: ses/m/BILGI.md.
-   Çalıştırıcı: ONNX Runtime Web (ses/ort; MIT), yalnızca WebAssembly, tek iş parçacığı (GitHub Pages çok iş parçacığının istediği başlıkları vermez).
+   Çalıştırıcı: ONNX Runtime Web (ses/ort; MIT), yalnızca WebAssembly. Sayfa yalıtıksa (cross-origin isolated; sitede bunu sw.js sağlar) en çok
+   4 iş parçacığı, değilse tek iş parçacığı kullanılır. Ölçüm (5 adım, üretim süresi / ses süresi): tek iş parçacığında 1-2, iki iş parçacığında 0,5-0,8.
 
-   Gelen iletiler:  { tip: "yukle", kok, sid }              kok: sitenin "ses/" klasörünün adresi; sid: ses numarası (5 = M1 genç erkek, 7 = M3 anlatıcı)
+   Gelen iletiler:  { tip: "yukle", kok, sid, is }          kok: sitenin "ses/" klasörünün adresi; sid: ses numarası (5 = M1 genç erkek, 7 = M3 anlatıcı);
+                                                            is: en çok iş parçacığı (yalnızca sayfa yalıtıksa kullanılır; verilmezse 4)
                     { tip: "soyle", no, metin, hiz, adim }  bir cümle üretir
                     { tip: "iptal", no }                    bu numaraya kadarki cümleler atlanır
    Giden iletiler:  { tip: "ilerleme", inen, toplam }  { tip: "hazir", sure }  { tip: "ses", no, pcm, hz, sure }  { tip: "hata", no, ileti } */
@@ -37,13 +39,14 @@ async function getir(kok, ad, boyut, bildir) {
   return b;
 }
 
-async function yukle(kok, sid) {
+async function yukle(kok, sid, is) {
   const t0 = performance.now(), toplam = DOSYA.reduce((a, d) => a + d[1], 0), inen = {};
   let son = 0;
   const bildir = ad => n => { inen[ad] = n; const t = performance.now(); if (t - son < 120 && n < toplam) return; son = t; postMessage({ tip: "ilerleme", inen: Object.values(inen).reduce((a, x) => a + x, 0), toplam }); };
   const al = i => getir(kok, DOSYA[i][0], DOSYA[i][1], bildir(DOSYA[i][0]));
   // Çalıştırıcı: WebAssembly dosyası da önbellekten verilir; yükleyici betiği dosya adıyla gösterilir (.js uzantılı modül)
-  ort.env.wasm.numThreads = 1;
+  // Çok iş parçacığı yalnızca sayfa "cross-origin isolated" ise açılabilir (SharedArrayBuffer); değilse tek iş parçacığı.
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(is > 0 ? is : 4, navigator.hardwareConcurrency || 1)) : 1;
   ort.env.wasm.wasmBinary = await al(0);
   ort.env.wasm.wasmPaths = { mjs: kok + "ort/ort-wasm-simd-threaded.js" };
   // Küçük dosyalar: ayar, harf dizini, ses
@@ -57,7 +60,7 @@ async function yukle(kok, sid) {
   const kur = async i => ort.InferenceSession.create(new Uint8Array(await al(i)), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
   sure = await kur(4); kodla = await kur(5); arindir = await kur(6); seslendir = await kur(7);
   postMessage({ tip: "ilerleme", inen: toplam, toplam });
-  postMessage({ tip: "hazir", sure: Math.round(performance.now() - t0) });
+  postMessage({ tip: "hazir", sure: Math.round(performance.now() - t0), is: ort.env.wasm.numThreads });
 }
 
 // Metni modelin beklediği biçime getirir (resmî örnekteki ön işleme): harfler ayrıştırılır (ş = s + çengel), dil etiketi eklenir.
@@ -87,10 +90,13 @@ async function soyle(metin, hiz, adim) {
   const L = yazi.length, kimlik = new BigInt64Array(L);
   for (let i = 0; i < L; i++) { const c = yazi.charCodeAt(i); kimlik[i] = BigInt(c < dizin.length ? dizin[c] : -1); }
   const yaziT = new ort.Tensor("int64", kimlik, [1, L]), maskeT = new ort.Tensor("float32", new Float32Array(L).fill(1), [1, 1, L]);
+  const asama = [];
   let sn = Number((await sure.run({ text_ids: yaziT, style_dp: stilDp, text_mask: maskeT })).duration.data[0]);
+  asama.push(Math.round(performance.now() - t0));
   if (!(sn > 0) || !isFinite(sn)) throw new Error("süre kestirilemedi");
   sn = Math.min(40, Math.max(0.1, sn / (hiz > 0 ? hiz : 1)));
   const gomme = (await kodla.run({ text_ids: yaziT, style_ttl: stilTtl, text_mask: maskeT })).text_emb;
+  asama.push(Math.round(performance.now() - t0));
   const hz = ayar.ae.sample_rate, parca = ayar.ae.base_chunk_size * ayar.ttl.chunk_compress_factor, boyut = ayar.ttl.latent_dim * ayar.ttl.chunk_compress_factor;
   const ornek = Math.max(1, Math.floor(sn * hz)), uzun = Math.floor((ornek + parca - 1) / parca);
   let x = gauss(boyut * uzun);
@@ -100,9 +106,11 @@ async function soyle(metin, hiz, adim) {
       current_step: new ort.Tensor("float32", new Float32Array([a]), [1]), total_step: toplamT });
     x = new Float32Array(c.denoised_latent.data);
   }
+  asama.push(Math.round(performance.now() - t0));
   const dalga = (await seslendir.run({ latent: new ort.Tensor("float32", x, [1, boyut, uzun]) })).wav_tts.data;
   const pcm = new Float32Array(dalga.subarray(0, Math.min(ornek, dalga.length)));
-  return { pcm, hz, sure: Math.round(performance.now() - t0) };
+  asama.push(Math.round(performance.now() - t0));
+  return { pcm, hz, sure: Math.round(performance.now() - t0), asama };   // asama: süre kestirimi, metin kodlama, arındırma, ses üretimi bittiğinde geçen ms
 }
 
 // İletiler sırayla işlenir: yükleme bitmeden gelen cümle bekler. { tip: "iptal", no }: bu numaraya kadar istenen cümleler artık gerekmiyor
@@ -114,11 +122,11 @@ onmessage = e => {
   kuyruk = kuyruk.then(async () => {
     await new Promise(r => setTimeout(r, 0));   // sırada bekleyen iletiler (iptal) önce gelsin
     try {
-      if (m.tip === "yukle") await yukle(m.kok, m.sid);
+      if (m.tip === "yukle") await yukle(m.kok, m.sid, m.is | 0);
       else if (m.tip === "soyle") {
         if (m.no <= iptal) return postMessage({ tip: "hata", no: m.no, ileti: "iptal" });
         const s = await soyle(m.metin, m.hiz, m.adim || 5);
-        postMessage({ tip: "ses", no: m.no, pcm: s.pcm, hz: s.hz, sure: s.sure }, [s.pcm.buffer]);
+        postMessage({ tip: "ses", no: m.no, pcm: s.pcm, hz: s.hz, sure: s.sure, asama: s.asama }, [s.pcm.buffer]);
       }
     } catch (err) { postMessage({ tip: "hata", no: m.no, ileti: String(err && err.message || err) }); }
   });

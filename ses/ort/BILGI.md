@@ -8,4 +8,5 @@ Bilge'nin ses modelini tarayıcıda çalıştıran kitaplık: ONNX Runtime Web 1
 - `ort-wasm-simd-threaded.wasm`
 
 Dosyaların içeriği değişmedi; yalnızca `.mjs` uzantıları `.js` yapıldı (her sunucu doğru türle versin diye).
-Yalnızca WebAssembly yolu kullanılır, tek iş parçacığıyla (`bilge-ses-isci.js`).
+Yalnızca WebAssembly yolu kullanılır (`bilge-ses-isci.js`): sayfa yalıtıksa (`sw.js`) en çok 4 iş parçacığıyla, değilse tek iş parçacığıyla.
+Çok iş parçacığında çalıştırıcı kendi yardımcı işçilerini `ort-wasm-simd-threaded.js` dosyasından açar.

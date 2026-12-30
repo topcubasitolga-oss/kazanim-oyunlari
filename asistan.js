@@ -234,7 +234,7 @@ const ASISTAN = (function () {
     if (!w || !w.Worker || !w.WebAssembly || !w.Audio || !w.URL || !w.Blob || typeof document === "undefined") return null;
     const SES_NO = 5, HIZ = 0.95, BOYUT = 160;   // 5: genç erkek sesi (M1). BOYUT: ilk indirme, MB
     const cal = new w.Audio(); cal.preload = "auto";
-    let isci = null, hal = "yok", soz = null, no = 0, tur = 0, oran = 0, acik = false, durdur = null;
+    let isci = null, hal = "yok", soz = null, no = 0, tur = 0, oran = 0, acik = false, durdur = null, isSayisi = 0;
     const bekleyen = new Map(), dinleyen = new Set();
     // 16 bit WAV. Düzey: tepe 0,9'a çekilir (en çok 2,6 kat); baş ve sonda 8 ms yumuşak geçiş.
     function wav(pcm, hz) {
@@ -269,24 +269,32 @@ const ASISTAN = (function () {
       if (bildir) dinleyen.add(bildir);
       if (soz) return soz;
       hal = "iniyor";
-      const benimSoz = soz = new Promise((tamam, ret) => {
+      // tek: tek iş parçacığı. Sayfa yalıtıksa (sw.js) işçi modeli birkaç çekirdekle kurar; kurulamazsa tek iş parçacığıyla bir kez daha denenir
+      // (dosyalar o sırada önbellektedir, yeniden inmez).
+      const dene = tek => new Promise((tamam, ret) => {
         try { isci = new w.Worker(new URL("bilge-ses-isci.js", document.baseURI), { type: "module" }); } catch (e) { return ret(e); }
         isci.onmessage = e => {
           const m = e.data || {};
           if (m.tip === "ilerleme") dinleyen.forEach(f => { try { f(m.inen, m.toplam); } catch (err) {} });
-          else if (m.tip === "hazir") { hal = "hazir"; dinleyen.clear(); tamam(); }
+          else if (m.tip === "hazir") { hal = "hazir"; isSayisi = m.is || 1; dinleyen.clear(); tamam(); }
           else if (m.no != null && (m.tip === "ses" || m.tip === "hata")) { const b = bekleyen.get(m.no); bekleyen.delete(m.no); if (b) { if (m.tip === "ses") b.tamam(m); else b.ret(new Error(m.ileti)); } }
           else if (m.tip === "hata") ret(new Error(m.ileti));
         };
         isci.onerror = e => { try { e.preventDefault(); } catch (err) {} const h = new Error("ses işçisi durdu"); ret(h); if (hal === "hazir") cokus(h); };
-        isci.postMessage({ tip: "yukle", kok: new URL("ses/", document.baseURI).href, sid: SES_NO });
+        isci.postMessage({ tip: "yukle", kok: new URL("ses/", document.baseURI).href, sid: SES_NO, is: tek ? 1 : 0 });
+      });
+      const benimSoz = soz = dene(false).catch(err => {
+        if (!w.crossOriginIsolated || soz !== benimSoz) throw err;
+        try { if (isci) isci.terminate(); } catch (e) {}
+        isci = null;
+        return dene(true);
       });
       benimSoz.catch(err => { if (soz === benimSoz) cokus(err); });
       return soz;
     }
     function uret(metin, adim) {
       return new Promise((tamam, ret) => { if (!isci) return ret(new Error("ses kapalı")); const n = ++no; bekleyen.set(n, { tamam, ret }); isci.postMessage({ tip: "soyle", no: n, metin, hiz: HIZ, adim }); })
-        .then(m => { const sn = m.pcm.length / m.hz; if (sn > 0.5) oran = m.sure / 1000 / sn; return m; });
+        .then(m => { const sn = m.pcm.length / m.hz; if (sn > 0.5) oran = m.sure / 1000 / sn * 5 / (adim || 5); return m; });   // oran: 5 adımdaki üretim süresi / ses süresi
     }
     // Bir cümleyi çalar: "bitti", "kesildi" ya da (tarayıcı çalmaya izin vermediyse) "calmadi".
     function cal1(m, olay, basla) {
@@ -341,7 +349,28 @@ const ASISTAN = (function () {
     function onbellekte() {
       try { return w.caches.open("bilge-ses-1").then(c => c.match(new URL("ses/m/vector_estimator.int8.onnx", document.baseURI).href)).then(v => !!v).catch(() => false); } catch (e) { return Promise.resolve(false); }
     }
-    return { model: true, BOYUT, hazir: () => hal === "hazir", durum: () => hal, oran: () => oran, yukle, speak, stop, ac, onbellekte };
+    return { model: true, BOYUT, hazir: () => hal === "hazir", durum: () => hal, oran: () => oran, is: () => isSayisi, yukle, speak, stop, ac, onbellekte };
+  }
+
+  /* Bilge'nin kendi sesi birkaç işlemci çekirdeğiyle üretilebilsin diye sayfa "cross-origin isolated" olmalıdır (SharedArrayBuffer). GitHub Pages
+     bunun istediği başlıkları veremez; sw.js (service worker) belge ve işçi yanıtlarına ekler. Asistan sitede açıkken bir kez kaydolur ve sayfa
+     bir kez kendiliğinden yenilenir (yalnızca ilk girişte). Yalıtım kurulamazsa ses tek iş parçacığıyla, daha yavaş çalışır.
+     Yenileme döngüsüne girmemek için: oturum başına en çok bir yenileme, o da ancak işaret oturum belleğine yazılabildiyse. */
+  function yalit() {
+    try {
+      const w = window, n = w.navigator;
+      if (w.crossOriginIsolated || !w.isSecureContext || !n || !n.serviceWorker) return;
+      const ANAHTAR = "ko-yalitim";
+      let denendi = true;
+      try { denendi = w.sessionStorage.getItem(ANAHTAR) === "1"; } catch (e) {}
+      n.serviceWorker.register("sw.js").then(k => {
+        if (denendi) return;
+        const yenile = () => { let yazildi = false; try { w.sessionStorage.setItem(ANAHTAR, "1"); yazildi = w.sessionStorage.getItem(ANAHTAR) === "1"; } catch (e) {} if (yazildi) w.location.reload(); };
+        const s = k.installing || k.waiting;
+        if (s) s.addEventListener("statechange", () => { if (s.state === "activated") yenile(); });
+        else if (k.active) yenile();   // kayıtlı ama bu sayfa yalıtık açılmamış (ör. zorla yenileme)
+      }).catch(() => {});
+    } catch (e) {}
   }
 
   /* Taşıyıcıyı arar. Sayfa beklemez: bulununca dinleyenlere haber verilir (soru ekranındaki düğme o zaman belirir). */
@@ -365,6 +394,7 @@ const ASISTAN = (function () {
           return j.yanit;
         }) });
       cihaz = cihazSesi(); model = modelSesi(); dikte = tarayiciDikte();
+      yalit();
       // Hangi sesle konuşulacağını kullanıcı seçer (app.js: ses seçimi); seçim cihazda saklanır.
       let secim = ""; try { secim = localStorage.getItem(SES_ANAHTAR) || ""; } catch (e) {}
       ses = secim === "model" && model ? model : secim === "cihaz" && cihaz ? cihaz : null;
@@ -418,7 +448,7 @@ const ASISTAN = (function () {
     canliVar: () => !!(dikte && (model || (cihaz && cihaz.hazir()))),
     // Sitedeki seslerin durumu. model: "" (bu tarayıcıda çalışmaz), "yok" (yüklenmedi), "iniyor", "hazir", "hata".
     sesDurum: () => ({ secili: ses && ses === model ? "model" : ses && ses === cihaz ? "cihaz" : "", model: model ? model.durum() : "", cihaz: !!(cihaz && cihaz.hazir()),
-      boyut: model ? model.BOYUT : 0, yavas: !!(model && model.oran() > 1.7) }),
+      boyut: model ? model.BOYUT : 0, yavas: !!(model && model.oran() > 1.7), oran: model ? +model.oran().toFixed(2) : 0, is: model ? model.is() : 0 }),
     sesSec, sesYukle: bildir => model ? model.yukle(bildir) : Promise.reject(new Error("ses modeli yok")),
     sesOnbellekte: () => model ? model.onbellekte() : Promise.resolve(false),
     // Bir dokunuşun içinden çağrılır: iki sesin de sonradan kendiliğinden konuşabilmesi için.

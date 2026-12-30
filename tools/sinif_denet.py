@@ -28,7 +28,7 @@ def dogru(kosul, ad):
 
 with sync_playwright() as pw:
     b = pw.chromium.launch()
-    c = b.new_context(viewport={"width": GEN, "height": 900 if GEN > 600 else 780}, device_scale_factor=1, has_touch=GEN < 600)
+    c = b.new_context(viewport={"width": GEN, "height": 900 if GEN > 600 else 780}, device_scale_factor=1, has_touch=GEN < 600, service_workers="block")
     c.add_init_script(HIZLI)
     p = c.new_page()
     p.set_default_timeout(8000)
