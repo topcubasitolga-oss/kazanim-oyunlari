@@ -1392,15 +1392,20 @@ img.adim-resim { padding: 8px 12px 0; }
   .tanitim-dug .go { flex: 1 1 100%; }
 }
 
-/* ============ 8 Tavus'la düşün (yapay zekâ asistanı, deneme) ============
-   Soru ekranındaki düğme ve sağ altta açılan konuşma penceresi (app.js: asistanAc). Dar ekranda pencere alttan açılan tam genişlikte bir kâğıttır. */
+/* ============ 8 Bilge Baykuş (yapay zekâ asistanı, deneme) ============
+   Soru ekranındaki düğme ve konuşma penceresi (app.js: asistanAc). Geniş ekranda pencere oyunun yanındaki sütuna oturur (soruyu ve seçenekleri örtmez);
+   ana sayfada (merak modu) sağ altta açılır; dar ekranda alttan açılan tam genişlikte bir kâğıttır. */
 .tavusla-yer:empty { display: none; }
 .tavusla { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 5px; border: 1.5px solid var(--cizgi); border-radius: var(--hap); background: var(--beyaz); font-size: 15px; font-weight: 600; transition: scale var(--bas) var(--yum); }
-.tavusla img { width: 34px; height: 34px; border-radius: 50%; background: var(--gunes); }
+.tavusla img { width: 36px; height: 36px; border-radius: 50%; background: var(--gunes); object-fit: cover; }
 .tavusla:active { scale: .97; }
+/* Yanlış cevaptan sonra düğme kendini gösterir: dolgu rengi ve üç kısa nabız. Pencere kendiliğinden açılmaz. */
+.tavusla.durt { border-color: var(--gunes); background: var(--gunes); color: var(--gunes-yazi); animation: bilge-durt .7s var(--yum) 3; }
+.tavusla.durt img { background: var(--beyaz); }
+@keyframes bilge-durt { 50% { scale: 1.07; } }
 .asistan { position: fixed; right: 16px; bottom: calc(16px + var(--klavye, 0px)); z-index: 40; display: flex; flex-direction: column; width: min(400px, calc(100vw - 32px)); max-height: min(600px, calc(var(--gorunen, 100svh) - 32px)); overflow: hidden; border-radius: var(--k3); background: var(--beyaz); box-shadow: var(--golge-2), 0 0 0 1.5px var(--cizgi); }
 .asistan-bas { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; background: var(--gunes); }
-.asistan-bas img { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--beyaz); }
+.asistan-bas img { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--beyaz); object-fit: cover; }
 .asistan-bas div { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
 .asistan-bas small { font-size: 13px; color: var(--gunes-yazi); }
 .asistan-kapat, .asistan-mik { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
@@ -1420,9 +1425,34 @@ img.adim-resim { padding: 8px 12px 0; }
 .asistan-form :disabled { opacity: .45; }
 .asistan-alt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 14px 12px; }
 .asistan-alt .suz { height: 36px; padding: 0 12px; font-size: 13px; }
+.asistan-ses { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.asistan-ses:empty { display: none; }
+.canli-dug svg { width: 16px; height: 16px; }
+.suz.canli-dug[aria-pressed="true"] { border-color: var(--du-iyi); background: var(--iyi-zemin); color: var(--iyi-yazi); }
+/* Canlı konuşma şeridi: dinliyor (yeşil), düşünüyor (sarı), konuşuyor (mavi). */
+.asistan-canli { display: flex; align-items: center; gap: 10px; margin: 0 14px 10px; padding: 6px 6px 6px 14px; border-radius: var(--hap); background: var(--iyi-zemin); color: var(--iyi-yazi); font-size: 14px; font-weight: 600; }
+.asistan-canli[hidden] { display: none; }
+.asistan-canli[data-hal="dusun"] { background: var(--orta-zemin); color: var(--orta-yazi); }
+.asistan-canli[data-hal="konus"] { background: var(--sis); color: var(--murekkep); }
+.asistan-canli .suz { flex: none; height: 36px; padding: 0 14px; font-size: 13px; color: var(--murekkep); }
+.canli-durum { flex: 1; min-width: 0; }
+.canli-isik { flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; animation: canli-isik 1.1s ease-in-out infinite; }
+@keyframes canli-isik { 50% { opacity: .35; scale: .8; } }
+/* Uzun sözcük seçeneğin sağ üstündeki dinle düğmesinin altına girmesin (pencere yana oturunca seçenekler daralır). */
+.yeni-ev .opts:not(.baglam) .optw:has(.ospk) .opt { padding-inline: 50px; }
+/* Ana sayfadaki bant: Bilge bandın üstünden bakar. */
+.bilge-resim { flex: none; width: auto; height: 116px; margin: -36px 0 -16px -6px; filter: var(--golge-resim); }
+@media (prefers-reduced-motion: reduce) { .tavusla.durt, .canli-isik { animation: none; } }
 .asistan-not { flex: 1 1 200px; margin: 0; font-size: 13px; line-height: 1.4; color: var(--murekkep-2); }
 .asistan-bilgi { display: grid; justify-items: start; gap: 12px; padding: 16px; font-size: 15px; line-height: 1.5; }
 .asistan-bilgi p { margin: 0; }
 @media (max-width: 620px) {
   .asistan { right: 0; bottom: var(--klavye, 0px); left: 0; width: auto; max-height: min(60svh, calc(var(--gorunen, 100svh) - 8px)); border-radius: var(--k3) var(--k3) 0 0; }
+  .bilge-resim { height: 88px; margin-top: -28px; }
+}
+/* Geniş ekran: pencere şablon listesinin yerine, oyunun yanındaki sütuna oturur; sayfa kayınca yerinde kalır. */
+@media (min-width: 1000px) {
+  .playwrap.asistanli { grid-template-columns: minmax(0, 1fr) 360px; }
+  .playwrap.asistanli > .switch { display: none; }
+  .asistan.yanda { position: sticky; top: 12px; right: auto; bottom: auto; z-index: 2; width: auto; max-height: calc(100svh - 24px); box-shadow: var(--golge-1), 0 0 0 1.5px var(--cizgi); }
 }

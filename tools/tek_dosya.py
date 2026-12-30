@@ -32,7 +32,7 @@ if 'claude:search' not in head:
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
 (out / 'index.html').write_text(html)
 resim = []
-for d in ('s', 'k', 'k2', 't', 'o', 'r'):
+for d in ('s', 'k', 'k2', 'b', 't', 'o', 'r'):
     (out / 'img' / d).mkdir(parents=True, exist_ok=True)
     for f in sorted(p for p in (root / 'img' / d).iterdir() if p.suffix in ('.webp', '.png', '.jpg')):
         shutil.copyfile(f, out / 'img' / d / f.name); resim.append(f)

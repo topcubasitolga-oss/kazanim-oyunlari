@@ -60,8 +60,8 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `app.js`, `style.css` | Uygulama ve görünüm (renk, yazı, hareket belirteçleri `style.css` başında) |
 | `sinif.js` | Sınıf modunun verisi ve hesapları (deneme): sınıf, öğrenci, gönderilen bölüm, sonuç, puan, rozet, sıralama, raporlar. Ekran çizmez; Node'da denenir |
 | `sinif-ekran.js` | Sınıf modunun ekranları: öğretmen paneli, okul paneli, öğrenci girişi ve sayfası, oyun sonu kazanç kartı |
-| `asistan.js` | "Tavus'la düşün" yapay zekâ asistanının kuralları, taşıyıcısı ve korumaları (deneme). Penceresini `app.js` çizer |
-| `kaynak/asistan/` | Asistanın sunucu ucu (`index.ts`): hazır, yayına alınmadı. API anahtarı yalnızca o sunucuda durur |
+| `asistan.js` | Bilge Baykuş yapay zekâ asistanının kuralları, taşıyıcısı, sitedeki mikrofon ve ses bağlantısı, korumaları (deneme). Penceresini `app.js` çizer |
+| `kaynak/asistan/` | Asistanın sunucu ucu (`index.ts`): Supabase'de yayında. API anahtarı yalnızca o sunucuda durur |
 | `kaynak/sinif/tablolar.sql` | Sınıf modunun sunucu sürümü için tablo ve erişim kuralı taslağı (uygulanmadı) |
 | `ornek/` | Oyunlaştırılmış yol denemesi (ana sitede bağlantısı yok) |
 | `uygunluk.js` | Şablon uygunluğu: hangi çıktıda hangi şablonun açılacağı ve oyunlara giren öğeler |
@@ -73,6 +73,7 @@ Rapor: `node tools/uygunluk_rapor.js rapor.csv` her çıktının açık ve gizli
 | `img/s/`, `img/k/` | Blender ile çizilen 3B sahneler (oyun arka planları, dağ, kürsü, yarışma kartı resimleri) ve karakterler (`ad.webp` duruş, `ad_z.webp` sevinç) |
 | `img/k2/` | Yeni karakter kareleri (deneme): tüylü, gerçek gözlü sekiz karakter, aynı 202×300 tuvalde ve aynı adlarla. Deneme modunda `img/k/` yerine bunlar kullanılır (`app.js`: `kisiSrc`); onaylanınca `img/k/`nin yerine geçecek. Tavus şimdilik eski kareleriyle durur |
 | `tools/kisi_karesi.py` | Yeni karakter çizimlerini ortak ölçek ve ortak taban hizasıyla `img/k2/` karelerine çevirir |
+| `tools/bilge_karesi.py` | Bilge Baykuş çizimlerinden `img/b/bilge.webp` (tam boy) ve `img/b/yuz.webp` (yuvarlak yüz) resimlerini hazırlar |
 | `img/t/` | Tavus'un büyük çizimleri: ana sayfadaki on iki tüylü yelpaze (`menu.webp`), başlangıç ve bitiş kartları (`selam.webp`, `sevinc.webp`), yüz (`yuz.webp`), site simgeleri |
 | `img/o/` | Şablon resimleri: on yedi şablonun kil nesnelerle kurulmuş 3B resmi (`<oyun>.webp` 640×400, `<oyun>-320.webp` 320×200); oyun kartında, şablon rafında ve oyun içi listede kullanılır |
 | `img/r/` | Rozetler: on iki rozetin 3B resmi (`<rozet>.webp` 256 piksel, `<rozet>-128.webp`) |
@@ -195,14 +196,21 @@ Yalnızca deneme modunda (`?deneme`) açıktır; sıradan ziyaretçi hiçbir par
 
 Deneme modunda ana sayfa geniş ekranda kenar boşluklarını kullanır, tüylerin yanında ders adları hep görünür, giriş cümlesi sitenin ne olduğunu söyler. `#/tanitim` sayfası siteyi tanıtır (üç adım, şablonlar, kimler için, sınıf modu, asistan); deneme modunda ilk girişte kendiliğinden açılır. Kurallar `style.css` içinde `.yeni-ev` altındadır; herkese açmak için `app.js` içindeki `YENI_EV` koşulu kaldırılır.
 
-## Tavus'la düşün: yapay zekâ asistanı (deneme)
+## Bilge Baykuş: yapay zekâ asistanı (deneme)
 
-Bil Bakalım, Kutuyu Aç ve Çarkıfelek'te sorunun altında açılır. Cevabı söylemez; ipucu ve sorularla öğrencinin doğru cevabı kendisinin bulmasını sağlar (Sokratik sorgulama). Süreli yarışmalarda yoktur. Asistanı kullanmak puanı değiştirmez.
+Asistan gözlüklü, kepli, fularlı bir baykuştur (çizimi: `kaynak/3b/hayvan.py` içinde `bilge` türü; resimler `img/b/`). Adı `asistan.js` içindeki `AD` ve `TAM_AD` ile, sunucuda `kural` içindeki ilk cümleyle verilir. İki işi vardır:
 
-- **Nerede çalışır**: sitenin Claude'daki kopyasında sayfanın kendi yetenekleriyle (anahtar gerekmez, yanıtı doğal sesle okur, tarayıcı destekliyorsa konuşarak yazılır). Sitede, deneme modunda, sunucu ucu üzerinden (`asistan.js` içindeki `ADRES`).
-- **Sunucu ucu**: `kaynak/asistan/index.ts`, Supabase'de `blok-atolyesi` projesinin `tavus-asistan` adlı Edge Function'ı olarak yayında (30 Aralık 2026; yayındaki dosya depodakiyle aynı). Anthropic API anahtarı o projenin "Edge Function Secrets" sayfasına `ANTHROPIC_API_KEY` adıyla hesap sahibi tarafından girilir; girilene kadar uç 503 döner ve pencere "anahtarı henüz girilmedi" der. Anahtar siteye, depoya ya da bir sohbete yazılmaz: sitenin dosyalarını herkes okur. `asistan.js` içindeki `ACIK_ANAHTAR` Supabase'in herkese açık (publishable) anahtarıdır; gizli değildir.
-- **Kısayol**: ana sayfadaki bantta ve tanıtım sayfasında "Asistanı dene" düğmesi örnek bir soruyu açar, pencereyi kendiliğinden getirir.
+- **Bilge'ye sor (soru yardımı)**: Bil Bakalım, Kutuyu Aç, Çarkıfelek, Balon Patlat ve Uçan Meyve'de sorunun altında bir düğme durur. Öğrenci yanlış cevap verince düğme kendini gösterir ("Takıldın mı? Bilge'ye sor"); pencere yalnızca öğrenci dokununca açılır. Cevabı söylemez; ipucu ve sorularla öğrencinin doğru cevabı kendisinin bulmasını sağlar (Sokratik sorgulama). Süreli yarışmalarda, Labirent'te ve Doğru mu Yanlış mı'da yoktur. Asistanı kullanmak puanı değiştirmez.
+- **Merak ettiğini sor (merak modu)**: ana sayfadaki bantta ve tanıtım sayfasında. Çocuğun merak ettiği soruyu kısa ve yaşına uygun yanıtlar, sonra ona bir soru sorar. Çocuklara uygun olmayan konularda, sağlık, din, siyaset ve üreme sorularında yanıt vermez; bir büyüğe yönlendirir.
+
+Ayrıntılar:
+
+- **Pencerenin yeri**: geniş ekranda (1000 pikselden geniş) oyunun yanındaki sütuna, şablon listesinin yerine oturur; soruyu ve seçenekleri örtmez. Dar ekranda alttan açılır. Merak modunda sağ altta durur.
+- **Nerede çalışır**: sitenin Claude'daki kopyasında sayfanın kendi yetenekleriyle (anahtar gerekmez, yanıtı doğal sesle okur). Sitede, deneme modunda, sunucu ucu üzerinden (`asistan.js` içindeki `ADRES`).
+- **Mikrofon ve ses (sitede)**: konuşarak yazma tarayıcının kendi ses tanımasıyla çalışır (Chrome, Edge, Safari; Firefox'ta mikrofon görünmez). Ses, yazıya çevrilmek üzere tarayıcının hizmetine gider; site saklamaz. "Sesli oku" ve "Canlı konuş" cihazın Türkçe sesini kullanır: yanıt önceden bilinmediği için hazır (C) sesle okunamaz; cihazda Türkçe ses yoksa bu iki düğme görünmez. Canlı konuşmada asistan dinler, yanıtı sesli söyler, söz bitince yeniden dinler; iki kez üst üste söz duymazsa kapanır.
+- **Sunucu ucu**: `kaynak/asistan/index.ts`, Supabase'de `blok-atolyesi` projesinin `tavus-asistan` adlı Edge Function'ı olarak yayında (30 Aralık 2026; yayındaki dosya depodakiyle aynı). Anthropic API anahtarı o projenin "Edge Function Secrets" sayfasına `ANTHROPIC_API_KEY` adıyla hesap sahibi tarafından girildi (30 günlük anahtar; süresi dolunca yenisi girilir). Anahtar siteye, depoya ya da bir sohbete yazılmaz: sitenin dosyalarını herkes okur. `asistan.js` içindeki `ACIK_ANAHTAR` Supabase'in herkese açık (publishable) anahtarıdır; gizli değildir.
+- **Model ayarı**: Haiku 5.5 kendiliğinden "düşünür" ve düşünme belirteçleri `max_tokens` sınırına sayılır; küçük sınırda yanıt boş döner (30 Aralık 2026'da asistanın hep aynı hazır cümleyi söylemesinin nedeni buydu). Uç düşünmeyi kapatır (`thinking: { type: "disabled" }`), yanıt sınırı 300 belirteçtir.
 - **Harcama**: uçta dakikalık ve günlük istek sınırı vardır (sunucu yeniden başlayınca sıfırlanır); asıl harcama sınırı Anthropic Console'dan konur.
-- **Korumalar**: kurallar her soruda yeniden gönderilir (sunucu yolunda kuralları sunucu ekler); doğru cevabı anan yanıt gösterilmez, bir kez yeniden istenir, sonra hazır ipucu verilir; soru başına 8 mesaj, mesaj 240 karakter; telefon numarası ve e-posta gönderilmeden silinir; konuşma saklanmaz ve rapora yazılmaz; ilk açılışta yetişkine bilgi verilir.
-- **Yayından önce**: öğrencinin yazdıkları yurt dışındaki bir hizmete gider; veli izni ve aydınlatma metni (KVKK) gerekir. Anthropic'in reşit olmayanlara hizmet veren kurumlardan beklediği önlemler (yaş ve izin, içerik denetimi, izleme ve bildirim, yapay zekâ olduğunun açıkça söylenmesi, düzenli denetim) için: https://support.claude.com/en/articles/9307344
-- Denetim: `node tools/asistan_testi.js` (sahte modelle). Gerçek modelin yanıtları yayından önce elle denenmelidir.
+- **Korumalar**: kurallar her soruda yeniden gönderilir (sunucu yolunda kuralları sunucu ekler); doğru cevabı anan yanıt gösterilmez, bir kez yeniden istenir, sonra hazır ipucu verilir; konuşma başına 8 mesaj, mesaj 240 karakter; telefon numarası, e-posta, "adım ..." diye yazılan ad ve "... yaşındayım" diye yazılan yaş gönderilmeden silinir; yanıttaki emoji atılır; konuşma saklanmaz ve rapora yazılmaz; ilk açılışta yetişkine bilgi verilir.
+- **Yayından önce**: öğrencinin yazdıkları (ve mikrofon açılırsa sesi) yurt dışındaki hizmetlere gider; veli izni ve aydınlatma metni (KVKK) gerekir. Merak modunda çocuk her şeyi sorabilir: kurallar bunu sınırlar ama yetişkin gözetimi ve düzenli denetim şarttır. Anthropic'in reşit olmayanlara hizmet veren kurumlardan beklediği önlemler (yaş ve izin, içerik denetimi, izleme ve bildirim, yapay zekâ olduğunun açıkça söylenmesi, düzenli denetim) için: https://support.claude.com/en/articles/9307344
+- Denetim: `node tools/asistan_testi.js` (sahte modelle) ve `python3 tools/asistan_denet.py 1280` (tarayıcıda; ses tanıma ve cihaz sesi taklit edilir). Gerçek modelin yanıtları 30 Aralık 2026'da siteden elle denendi; kurallar değişince yeniden denenmelidir.

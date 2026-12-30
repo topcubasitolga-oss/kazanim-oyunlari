@@ -68,6 +68,45 @@ def kurbaga_kr(P,C,Q):
     C=kar(C,lin(KR),yumusak(.46,.34,z)*yumusak(-.15,-.45,y))
     n=egri([(0,-.98,.41),(.30,-.88,.43),(.60,-.64,.49),(.84,-.38,.57)],6);C=kar(C,lin(KH),1-yumusak(.0,.035,zincir(Q,n,np.full(len(n),.03))))
     return kar(C,lin(KH),1-yumusak(.0,.02,ell(Q,(.10,-.92,.64),(.04,.14,.035))))
+# --- Bilge Baykuş (yapay zekâ asistanı): baykuşun gözlüklü, mezuniyet kepli hâli. Kulak tüyleri kepe yer açmak için yana yatık.
+def bilge_kafa(P,d):return bir(d,rc(P,(.62,.10,1.28),(1.02,.06,1.62),.20,.035),.10)
+def _rx(a):c,s=math.cos(a),math.sin(a);return np.array([[1,0,0],[0,c,-s],[0,s,c]],np.float32)
+def _ry(a):c,s=math.cos(a),math.sin(a);return np.array([[c,0,s],[0,1,0],[-s,0,c]],np.float32)
+def _rz(a):c,s=math.cos(a),math.sin(a);return np.array([[c,-s,0],[s,c,0],[0,0,1]],np.float32)
+def _yk2(a,r):return np.linalg.norm(np.maximum(a,0),axis=-1)+np.minimum(np.max(a,-1),0)-r   # köşesi yuvarlak kutu / silindir kesiti
+BILGE=dict(egim=15,yan=-9,don=30,tabla=.60,cerceve='1f2a4d',kep='1f2a4d',puskul='f4b63a')
+def bilge_parca(KM,AG):
+    baykus_parca(KM,AG);B=BILGE
+    koyu=mat(.30,B['cerceve'],cila=.7);th=.33;ct,st=math.cos(th),math.sin(th)
+    def ekle(f,lo,hi,ad,m,h=.011):
+        o,v,N,t=orgu(f,lo,hi,ad,h);o.data.materials.append(m);o.parent=KM;return o
+    # gözlük: iki yuvarlak çerçeve (yüzün eğimine uyarak dışa dönük), köprü, saplar
+    for s in(-1,1):
+        c=A(s*.40,-.815,.88)
+        def cerceve(P,c=c,s=s):
+            D=P-c;u=D[...,0]*ct+D[...,1]*s*st;w=-D[...,0]*s*st+D[...,1]*ct;z=D[...,2]
+            q=(np.sqrt((u/.345)**2+(z/.385)**2)-1)*.365
+            return np.sqrt(q*q+w*w)-.036
+        ekle(cerceve,(s*.40-.50,-1.10,.40),(s*.40+.50,-.52,1.36),'cerceve',koyu)
+        ekle(lambda P,s=s:rc(P,(s*.72,-.705,.93),(s*.85,-.02,.99),.024,.020),(min(s*.72,s*.85)-.06,-.78,.86),(max(s*.72,s*.85)+.06,.06,1.07),'sap',koyu)
+    ekle(lambda P:zincir(P,egri([(-.085,-.925,.93),(0,-.965,.985),(.085,-.925,.93)],8),np.full(17,.030,np.float32)),(-.16,-1.04,.86),(.16,-.86,1.06),'kopru',koyu,.009)
+    # kep: başa oturan takke, öne eğik kare tabla, düğme ve püskül; hepsi aynı eksende eğilir
+    lac=mat(.82,B['kep'],sss=.03,kabart=(46,.35));sari=mat(.55,B['puskul'],sss=.05,kabart=(60,.3))
+    R=_ry(math.radians(B['yan']))@_rx(math.radians(B['egim']))@_rz(math.radians(B['don']));Rt=_ry(math.radians(B['yan']))@_rx(math.radians(B['egim']))
+    tc=A(0,.06,1.84);W=lambda q:tc+R@A(*q);ht=B['tabla']
+    def takke(P):
+        Q=(P-tc)@Rt;r=np.sqrt(Q[...,0]**2+Q[...,1]**2);return _yk2(np.stack([r-(.50-.05),np.abs(Q[...,2]+.26)-(.24-.05)],-1),.05)
+    ekle(takke,(-.70,-.62,1.22),(.70,.82,1.98),'takke',lac,.014)
+    def tabla(P):
+        Q=(P-tc)@R;return _yk2(np.abs(Q)-A(ht-.03,ht-.03,.030-.014),.014)
+    ekle(tabla,(-1.0,-.95,1.45),(1.0,1.05,2.25),'tabla',lac,.010)
+    o=kure(tuple(W((0,0,.045))),(.07,.07,.03),sari,par=KM);o.rotation_euler=Euler(tuple(map(float,(math.radians(B['egim']),math.radians(B['yan']),0))))
+    # püskül: düğmeden sol ön kenara, oradan aşağı
+    k=W((-ht,.10,.03));uc=k+A(-.035,-.03,-.25)
+    yol=[tuple(W((0,0,.05))),tuple(W((-ht*.55,.05,.055))),tuple(k+A(-.012,0,.012)),tuple(k+A(-.03,-.01,-.12)),tuple(uc)]
+    n=6*(len(yol)-1)+1
+    lo=[min(q[i] for q in yol)-.12 for i in range(3)];hi=[max(q[i] for q in yol)+.12 for i in range(3)];lo[2]-=.22
+    ekle(lambda P:bir(zincir(P,egri(yol,6),np.full(n,.019,np.float32)),bir(rc(P,tuple(uc),tuple(uc+A(-.005,0,-.17)),.036,.058),ell(P,tuple(uc),(.047,.047,.047)),.02),.012),lo,hi,'puskul',sari,.008)
 TUR=dict(
  aslan=dict(renk=('f8b852','e8922e','fff6e2','3a2016','f08a74'),yele=('b4571a','7a3a10'),kutu=((-1.45,-1.3,-.50),(1.45,1.20,2.15)),tel_kafa=230000,
    kuyruk=dict(n=[(0,.40,.62),(-.25,.80,.42),(-.70,.90,.38),(-1.10,.78,.58),(-1.36,.62,.94),(-1.42,.52,1.30)],r=[.095,.08],uc=.84,uc_boy=.30,boy=.06)),
@@ -84,6 +123,7 @@ TUR=dict(
    gobek=((0,-.40,1.10),(.47,.44,.68)),iris=('5a3418','2b1608'),atki=('d93a2b','a52a1e')),
  kurbaga=dict(renk=('6cc24a','4ea43a','f1f5c9','2f6b2a','f2a0a0'),kulak=0,kafa_ek=kurbaga_kafa,kafa_renk=kurbaga_kr,agiz=0,burun=0,biyik=0,kas=0,agizlik=0,burunluk=0,allik=0,boy=.34,benek='duz',
    goz=(.44,-.38,1.34),gozr=(.29,.27,.32),iris=('4a3414','1f1608'),el_renk='6cc24a',ayak_renk='6cc24a',pad_renk='b9e08a'))
+TUR['bilge']=dict(TUR['baykus'],kafa_ek=bilge_kafa,kafa_parca=bilge_parca,atki=('e4483a','b5332a'))
 def hayvan(tur,p,TEL=1.0,AG=.55):
     global T_,TK,KR,KH,PM,YL,YK,T
     T=TUR[tur];T_,TK,KR,KH,PM=T['renk'];YL,YK=T.get('yele',(T_,TK));gx,gy,gz=T.get('goz',(.375,-.60,.86))

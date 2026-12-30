@@ -676,8 +676,9 @@
       h("main.ev" + (dar ? ".panel" : ""),
         SE && !dar ? SE.evBandi() : null,
         YENI_EV && !dar && typeof ASISTAN !== "undefined" && !(typeof SINIF !== "undefined" && SINIF.oturum()) ? h("section.ogrbant.asistan-bant", { "aria-label": "Yapay zekâ asistanı" },
-          h("p.ogrbant-yazi", h("b", "Tavus'la düşün deneniyor. "), "Yapay zekâ asistanı cevabı söylemez; ipucu ve sorularla öğrencinin kendisinin bulmasını sağlar."),
-          h("div.ogrbant-dug", h("button.go", { type: "button", onclick: asistanDene }, "Asistanı dene"))) : null,
+          h("img.bilge-resim", { src: "img/b/bilge.webp", alt: "", width: "227", height: "360", decoding: "async" }),
+          h("p.ogrbant-yazi", h("b", ASISTAN.TAM_AD_E + " sor. "), "Merak ettiğin soruyu sor, birlikte düşünelim. Soru çözerken de yanında: cevabı söylemez, ipucu verir. Yapay zekâ asistanı, deneme aşamasında."),
+          h("div.ogrbant-dug", h("button.go", { type: "button", onclick: asistanMerak }, "Merak ettiğini sor"), h("button.go.alt", { type: "button", onclick: asistanDene }, "Soru çözerken dene"))) : null,
         dar ? null : denemeBant,
         dar ? null : results,
         dar ? null : h("section.dersbolum", { id: "dersler", "aria-labelledby": "dersler-h" },
@@ -724,7 +725,7 @@
             h("p.giris", "Kazanım Oyunları, ilkokul 1-4. sınıf derslerini oyunla tekrar ettirir. Sınıfı, dersi ve öğrenme çıktısını seçersin; sorular hazırdır, oyun hemen başlar."),
             h("div.tanitim-dug", h("button.go.big", { type: "button", onclick: basla }, simge("oynat"), "Hemen başla"),
               SE ? h("button.go.alt", { type: "button", onclick: () => SE.ogretmen() }, "Sınıf modunu dene") : null,
-              typeof ASISTAN !== "undefined" ? h("button.go.alt", { type: "button", onclick: asistanDene }, "Asistanı dene") : null)),
+              typeof ASISTAN !== "undefined" ? h("button.go.alt", { type: "button", onclick: asistanMerak }, ASISTAN.TAM_AD_E + " sor") : null)),
           h("div.tanitim-resim", { "aria-hidden": "true" }, h("img", { src: "img/t/tanitim.webp", srcset: "img/t/tanitim-720.webp 720w, img/t/tanitim.webp 1200w", sizes: "(max-width: 920px) 92vw, 720px", alt: "", width: "1200", height: "900", decoding: "async", fetchpriority: "high" }))))),
       h("main.ev.tanitim-ev",
         h("section.tsayilar", { "aria-label": "Sitede neler var" },
@@ -753,12 +754,13 @@
             h("li", h("b", "Kendi yolculuğu: "), "öğrenci başkasıyla değil, kendi geçen haftasıyla yarışır; rozet kazanır."),
             h("li", h("b", "Sıralama: "), "puana göre sınıf sıralaması vardır; öğretmen isterse kapatır.")),
           SE ? h("button.go.alt", { type: "button", onclick: () => SE.ogretmen() }, "Sınıf modunu dene") : null),
-        h("section", h("div.bolbas", h("div", h("h2", "Tavus'la düşün"), h("p", "Yapay zekâ asistanı, deneme aşamasında. Bil Bakalım, Kutuyu Aç ve Çarkıfelek'te sorunun altında açılır."))),
+        h("section", h("div.bolbas", h("div", h("h2", typeof ASISTAN !== "undefined" ? ASISTAN.TAM_AD : "Yapay zekâ asistanı"), h("p", "Yapay zekâ asistanı, deneme aşamasında. Soru ekranında sorunun altındaki düğmeyle açılır; ana sayfada merak edilen soruları yanıtlar."))),
           h("ul.tliste",
             h("li", h("b", "Cevabı söylemez: "), "ipucu ve sorularla öğrencinin doğru cevabı kendisinin bulmasını sağlar."),
-            h("li", h("b", "Yazarak ya da konuşarak: "), "öğrenci takıldığı yeri yazar ya da söyler; yanıt istenirse sesli okunur."),
-            h("li", h("b", "Sınırları belli: "), "yalnızca ekrandaki soruyu konuşur, kişisel bilgi istemez, konuşmayı saklamaz.")),
-          typeof ASISTAN !== "undefined" ? h("button.go.alt", { type: "button", onclick: asistanDene }, "Asistanı dene") : null),
+            h("li", h("b", "Yazarak ya da konuşarak: "), "öğrenci takıldığı yeri yazar ya da mikrofona söyler; yanıt istenirse sesli okunur, canlı konuşmada karşılıklı konuşulur."),
+            h("li", h("b", "Merak ettiğini sor: "), "ana sayfada öğrencinin merak ettiği soruyu kısa ve yaşına uygun yanıtlar, sonra ona bir soru sorar."),
+            h("li", h("b", "Sınırları belli: "), "çocuklara uygun olmayan konulara girmez, kişisel bilgi istemez, konuşmayı saklamaz.")),
+          typeof ASISTAN !== "undefined" ? h("div.tanitim-dug", h("button.go.alt", { type: "button", onclick: asistanMerak }, "Merak ettiğini sor"), h("button.go.alt", { type: "button", onclick: asistanDene }, "Soru çözerken dene")) : null),
         h("section.tson", h("h2", "Hazırsan başlayalım"), h("button.go.big", { type: "button", onclick: basla }, simge("oynat"), "Hemen başla")),
         h("footer.altlik", h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Çizimler Blender ile kodla modellenmiş 3B sahnelerdir."))));
     window.scrollTo(0, 0);
@@ -841,63 +843,90 @@
   }
 
   /* ---------- soru bileşeni ---------- */
-  /* ---------- Tavus'la düşün (yapay zekâ asistanı, deneme) ----------
-     Sakin soru ekranlarında (Bil Bakalım, Kutuyu Aç, Çarkıfelek) sorunun altında bir düğme açar; süreli yarışmalarda ve hareketli oyunlarda yoktur.
+  /* ---------- Bilge Baykuş (yapay zekâ asistanı, deneme) ----------
+     Sakin soru ekranlarında (Bil Bakalım, Kutuyu Aç, Çarkıfelek, Balon Patlat) sorunun altında "Bilge'ye sor" düğmesi durur; yanlış cevaptan sonra
+     düğme kendini gösterir. Pencere yalnızca öğrenci dokununca açılır. Süreli yarışmalarda ve hareketli oyunlarda yoktur.
+     Ana sayfadaki "Merak ettiğini sor" aynı pencereyi soru olmadan açar (merak modu).
      Kurallar, taşıyıcı ve korumalar asistan.js içindedir. Konuşma yalnızca bu pencerede durur; pencere kapanınca silinir, hiçbir yere yazılmaz.
      Asistanı kullanmak puanı değiştirmez: sayılan yine öğrencinin ilk denemesidir. */
-  let asistanEl = null, asistanOto = false;   // asistanOto: sıradaki soruda pencere kendiliğinden açılsın (Asistanı dene)
-  function asistanKapat() { if (asistanEl) { if (asistanEl.birak) asistanEl.birak(); asistanEl.remove(); asistanEl = null; ASISTAN.sus(); } }
+  const BILGE_YUZ = "img/b/yuz.webp";
+  let asistanEl = null, asistanGoster = false;   // asistanGoster: sıradaki soruda düğme kendini göstersin (Soru çözerken dene)
+  function asistanKapat() { if (asistanEl) { const e = asistanEl; asistanEl = null; if (e.birak) e.birak(); e.remove(); ASISTAN.sus(); } }
   function asistanDugme(q) {
     if (!YENI_EV || typeof ASISTAN === "undefined" || !q.o) return null;
     const yer = h("span.tavusla-yer");
+    let durt = asistanGoster ? ASISTAN.AD + " burada. Dokun, sor." : "", cizildi = false, yanlis = false;
+    asistanGoster = false;
+    const ciz = () => { cizildi = true; yer.replaceChildren(h("button.tavusla" + (durt ? ".durt" : ""), { type: "button", onclick: () => asistanAc(q) }, h("img", { src: BILGE_YUZ, alt: "", width: "48", height: "48" }), h("span", durt || ASISTAN.AD_E + " sor"))); };
     // Taşıyıcı sonradan da hazır olabilir (Claude'daki kopyada yetenek geç gelir); düğme o zaman belirir.
-    ASISTAN.hazirOlunca(() => yer.replaceChildren(h("button.tavusla", { type: "button", onclick: () => asistanAc(q) }, h("img", { src: "img/t/yuz.webp", alt: "", width: "48", height: "48" }), "Tavus'la düşün")));
+    ASISTAN.hazirOlunca(ciz);
+    // Yanlış cevaptan sonra düğme kendini gösterir. Pencere kendiliğinden açılmaz: öğrenci danışmak isterse dokunur.
+    yer.durt = () => { if (yanlis) return; yanlis = true; durt = "Takıldın mı? " + ASISTAN.AD_E + " sor"; if (cizildi) ciz(); };
     return yer;
   }
   // Kısa bilgi penceresi: asistan açılamıyorsa nedenini söyler.
   function asistanBilgi(metin) {
     asistanKapat();
-    const kutu = h("div.asistan", { role: "dialog", "aria-label": "Tavus'la düşün" },
-      h("div.asistan-bas", h("img", { src: "img/t/yuz.webp", alt: "", width: "48", height: "48" }), h("div", h("b", "Tavus'la düşün"), h("small", "Yapay zekâ asistanı")),
+    const kutu = h("div.asistan", { role: "dialog", "aria-label": ASISTAN.TAM_AD },
+      h("div.asistan-bas", h("img", { src: BILGE_YUZ, alt: "", width: "48", height: "48" }), h("div", h("b", ASISTAN.TAM_AD), h("small", "Yapay zekâ asistanı")),
         h("button.asistan-kapat", { type: "button", "aria-label": "Kapat", onclick: asistanKapat }, simge("kapat"))),
       h("div.asistan-govde", h("div.asistan-bilgi", h("p", metin), h("button.go", { type: "button", onclick: asistanKapat }, "Tamam"))));
     document.body.append(kutu); asistanEl = kutu;
   }
-  /* Asistanı dene: örnek bir çıktıda Bil Bakalım'ı doğrudan başlatır, ilk soruda pencereyi açar.
+  const asistanYok = () => asistanBilgi(ASISTAN.durum() === "bekliyor" ? "Asistan hazırlanıyor. Birkaç saniye sonra yeniden dokun."
+    : "Asistan bu sayfada açılamadı. Claude uygulamasında sayfanın Claude'u kullanmasına izin verilmemiş olabilir; sayfayı yeniden açıp izin ver.");
+  /* Soru çözerken dene: örnek bir çıktıda Bil Bakalım'ı doğrudan başlatır; ilk soruda düğme kendini gösterir (pencere kendiliğinden açılmaz).
      Ana sayfadaki bant ve tanıtım sayfası buraya bağlanır; asistan soru ekranının derininde aranmasın diye. */
   function asistanDene() {
     if (typeof ASISTAN === "undefined") return;
-    if (!ASISTAN.acik()) return asistanBilgi(ASISTAN.durum() === "bekliyor" ? "Asistan hazırlanıyor. Birkaç saniye sonra yeniden dokun."
-      : "Asistan bu sayfada açılamadı. Claude uygulamasında sayfanın Claude'u kullanmasına izin verilmemiş olabilir; sayfayı yeniden açıp izin ver.");
+    if (!ASISTAN.acik()) return asistanYok();
     for (const anahtar of ["HB.2.2.1", "HB.2.2.2", "MAT.2.2.1"]) {
       const x = OUTS.find(y => y.key === anahtar && playable(status(y)));
       if (!x) continue;
       sel.grade = x.grade; sel.course = x.course; sel.area = x.area; sel.key = x.key; sel.q = ""; sel.duz = ""; cur = null;
       const o = outcomeObj(x), g = fits(o).find(y => y.id === "test");
       if (!g) continue;
-      writeHash(); asistanOto = true; return g.play(g, o);
+      writeHash(); asistanGoster = true; return g.play(g, o);
     }
     showHome();
   }
+  // Merak ettiğini sor: pencereyi soru olmadan açar.
+  function asistanMerak() {
+    if (typeof ASISTAN === "undefined") return;
+    if (!ASISTAN.acik()) return asistanYok();
+    asistanAc(null);
+  }
   function asistanAc(q) {
     asistanKapat();
-    const o = cur || {}, secenek = q.o.map(x => norm(x).t), ders = COURSES.find(c => c.id === o.course);
-    // Havuzda doğru cevap ilk sıradadır; modele alfabe sırasıyla gider ki sıra cevabı ele vermesin.
-    const b = { sinif: o.grade, ders: ders ? ders.name : "", cikti: o.text || "", soru: q.q, secenekler: secenek.slice().sort((x, y) => x.localeCompare(y, "tr")), dogru: secenek[0], metin: q.e && /[\p{L}\p{N}]/u.test(q.e) ? q.e : "" };
+    const merak = !q, o = cur || {}, AD = ASISTAN.AD;
+    let b;
+    if (merak) b = { mod: "merak", sinif: sel.grade || 2 };
+    else {
+      // Havuzda doğru cevap ilk sıradadır; modele alfabe sırasıyla gider ki sıra cevabı ele vermesin.
+      const secenek = q.o.map(x => norm(x).t), ders = COURSES.find(c => c.id === o.course);
+      b = { sinif: o.grade, ders: ders ? ders.name : "", cikti: o.text || "", soru: q.q, secenekler: secenek.slice().sort((x, y) => x.localeCompare(y, "tr")), dogru: secenek[0], metin: q.e && /[\p{L}\p{N}]/u.test(q.e) ? q.e : "" };
+    }
     const gecmis = [], benSay = () => gecmis.filter(x => x.rol === "ben").length;
     let bekliyor = false, sesli = false, kesin = "";   // kesin: konuşarak yazarken kesinleşen sözler
+    let dinliyor = false, canli = false, bos = 0;       // canli: canlı konuşma açık; bos: üst üste duyulmayan dinleme sayısı
+    const d = ASISTAN.dikte();
     const akis = h("div.asistan-akis", { "aria-live": "polite" });
     const balon = (rol, metin) => { const e = h("p.msj." + rol, metin); akis.append(e); akis.scrollTop = akis.scrollHeight; return e; };
-    const giris = h("input.girdi", { type: "text", maxlength: String(ASISTAN.EN_UZUN), autocomplete: "off", enterkeyhint: "send", "aria-label": "Tavus'a mesajın", placeholder: "Tavus'a yaz" });
+    const giris = h("input.girdi", { type: "text", maxlength: String(ASISTAN.EN_UZUN), autocomplete: "off", enterkeyhint: "send", "aria-label": AD + " için mesajın", placeholder: ASISTAN.AD_E + " yaz" });
     const gonderDug = h("button.go.kucuk", { type: "submit" }, "Gönder");
-    const hazir = h("div.asistan-hazir", ["Soruyu anlamadım", "Nereden başlamalıyım?", "Bir ipucu ver"].map(s => h("button.suz", { type: "button", onclick: () => gonder(s) }, s)));
-    const uyari = h("p.asistan-not", "Adını, adresini ya da telefonunu yazma. Konuşma saklanmaz.");
+    const hazir = h("div.asistan-hazir", (merak ? ["Gökyüzü neden mavi?", "Arılar balı nasıl yapar?", "Ay neden şekil değiştirir?"] : ["Soruyu anlamadım", "Nereden başlamalıyım?", "Bir ipucu ver"]).map(s => h("button.suz", { type: "button", onclick: () => gonder(s) }, s)));
+    const uyari = h("p.asistan-not", "Adını, adresini ya da telefonunu " + (d ? "söyleme, yazma" : "yazma") + ". Konuşma saklanmaz.");
+    const konus = y => { SES.stop(); return ASISTAN.oku(y); };   // oyunun kendi sesi sussun, sonra yanıt okunsun
+    const canliDurum = h("span.canli-durum", { "aria-live": "polite" });
+    const canliSerit = h("div.asistan-canli", { hidden: "" }, h("i.canli-isik", { "aria-hidden": "true" }), canliDurum, h("button.suz", { type: "button", onclick: () => canliKapat() }, "Bitir"));
+    const canliYaz = (t, hal) => { canliDurum.textContent = t; canliSerit.dataset.hal = hal; };
     async function gonder(ham) {
       const metin = ASISTAN.temizle(ham);
       if (!metin || bekliyor || benSay() >= ASISTAN.EN_COK_MESAJ) return;
       bekliyor = true; giris.value = ""; hazir.hidden = true; gonderDug.disabled = true;
       gecmis.push({ rol: "ben", metin }); balon("ben", metin);
-      const e = balon("tavus.bekle", "Tavus düşünüyor…");
+      const e = balon("tavus.bekle", AD + " düşünüyor…");
+      if (canli) canliYaz(AD + " düşünüyor…", "dusun");
       let y = null;
       let hata = null;
       try { y = await ASISTAN.sor(b, gecmis.slice(), s => { e.className = "msj tavus"; e.textContent = s; akis.scrollTop = akis.scrollHeight; }); } catch (err) { y = null; hata = err && err.code; }
@@ -908,63 +937,105 @@
         e.textContent = hata === "not_granted" ? "Asistan için izin verilmedi; bu sayfada kapalı." : hata === "rate_limited" ? "Çok sık sordun. Biraz bekle, sonra yeniden dene."
           : hata === "anahtar_yok" ? "Asistanın sunucusu kuruldu, ama anahtarı henüz girilmedi. Anahtar girilince burada yanıt vereceğim." : "Şu an yanıt veremiyorum. Biraz sonra yeniden dene.";
         if (hata === "not_granted") { giris.disabled = true; gonderDug.disabled = true; document.querySelectorAll(".tavusla").forEach(x => x.remove()); }
+        canliKapat();
         return;
       }
       e.className = "msj tavus"; e.textContent = y; gecmis.push({ rol: "tavus", metin: y }); akis.scrollTop = akis.scrollHeight;
-      if (sesli) ASISTAN.oku(y);
-      if (benSay() >= ASISTAN.EN_COK_MESAJ) { giris.disabled = true; gonderDug.disabled = true; uyari.textContent = "Bu soru için konuşmamız bu kadar. Şimdi cevabını seç; takılırsan öğretmenine sor."; }
-      else giris.focus();
+      const bitti = benSay() >= ASISTAN.EN_COK_MESAJ;
+      if (bitti) { giris.disabled = true; gonderDug.disabled = true; uyari.textContent = merak ? "Şimdilik konuşmamız bu kadar. Merak ettiklerini öğretmenine de sor." : "Bu soru için konuşmamız bu kadar. Şimdi cevabını seç; takılırsan öğretmenine sor."; }
+      if (canli) {
+        // Canlı konuşma: yanıt sesli söylenir, söz bitince yeniden dinlenir (mikrofon Bilge'nin kendi sesini duymasın diye söz bitmeden açılmaz).
+        canliYaz(AD + " konuşuyor…", "konus");
+        await konus(y);
+        if (asistanEl !== kutu || !canli) return;
+        if (bitti) canliKapat(); else dinle();
+      } else { if (sesli) konus(y); if (!bitti) giris.focus(); }
     }
-    // Konuşarak yazma: yalnızca Claude'daki kopyada ve tarayıcı destekliyorsa. Düğmeye basınca dinler, yeniden basınca durur.
-    const d = ASISTAN.dikte();
-    let mik = null, dinliyor = false;
+    /* Konuşarak yazma: Claude'daki kopyada sayfanın yeteneği, sitede tarayıcının ses tanıması. Mikrofona basınca dinler, yeniden basınca durur;
+       söz yazı kutusuna düşer, öğrenci "Gönder"e basar. İzin verilmezse mikrofon gizlenir, yazmaya devam edilir. */
+    const durdur = () => { try { const s = d.stop(); s && s.catch && s.catch(() => {}); } catch (err) {} };
+    const baslat = () => {
+      const olmadi = err => { if (err && err.code === "not_granted") { mik.hidden = true; if (canliDug) canliDug.hidden = true; uyari.textContent = "Mikrofon izni verilmedi. Yazarak sorabilirsin."; } canliKapat(); };
+      try { const s = d.start(); s && s.catch && s.catch(olmadi); } catch (err) { olmadi(err); }   // start doğrudan dokunuştan çağrılır (öncesinde bekleme yok)
+    };
+    let mik = null;
     if (d) {
-      // start doğrudan dokunuştan çağrılır (öncesinde bekleme yok); izin verilmezse mikrofon gizlenir, yazmaya devam edilir.
       mik = h("button.asistan-mik", { type: "button", "aria-label": "Konuşarak yaz", "aria-pressed": "false", onclick: () => {
-        try {
-          if (dinliyor) { const s = d.stop(); s && s.catch && s.catch(() => {}); }
-          else { kesin = giris.value.trim(); const s = d.start(); s && s.catch && s.catch(err => { if (err && err.code === "not_granted") mik.hidden = true; }); }
-        } catch (err) {}
+        if (canli) return canliKapat();
+        if (dinliyor) durdur(); else { kesin = giris.value.trim(); SES.stop(); ASISTAN.sus(); baslat(); }
       } }, simge("mik"));
       const ekle = text => (kesin + " " + String(text == null ? "" : text)).trim().slice(0, ASISTAN.EN_UZUN);
       try {
         d.onPartial(({ text }) => { giris.value = ekle(text); });                 // canlı tahmin: bir öncekinin yerine geçer
         d.onFinal(({ text }) => { kesin = ekle(text); giris.value = kesin; });      // kesinleşen söz: sona eklenir
-        d.onState(({ state }) => { dinliyor = state === "listening"; mik.classList.toggle("on", dinliyor); mik.setAttribute("aria-pressed", String(dinliyor)); });
+        d.onState(({ state }) => {
+          const once = dinliyor; dinliyor = state === "listening"; mik.classList.toggle("on", dinliyor); mik.setAttribute("aria-pressed", String(dinliyor));
+          if (!canli || !once || dinliyor || bekliyor) return;
+          // Canlı konuşmada söz bitti: bir şey duyulduysa gönderilir; iki kez üst üste duyulmazsa canlı konuşma kapanır.
+          const soz = giris.value.trim();
+          if (soz) { bos = 0; gonder(soz); }
+          else if (++bos >= 2) canliKapat("Seni duyamadım. Konuşmak için yeniden dokun.");
+          else setTimeout(dinle, 350);
+        });
       } catch (err) {}
     }
+    function dinle() {
+      if (!canli || bekliyor || asistanEl !== kutu) return;
+      kesin = ""; giris.value = ""; canliYaz("Dinliyorum. Sorunu söyle.", "dinle");
+      SES.stop(); ASISTAN.sus(); baslat();
+    }
+    function canliAc() {
+      if (canli || !d || benSay() >= ASISTAN.EN_COK_MESAJ) return;
+      canli = true; bos = 0; kutu.classList.add("canli"); canliSerit.hidden = false; hazir.hidden = true; canliDug.setAttribute("aria-pressed", "true");
+      dinle();
+    }
+    function canliKapat(neden) {
+      if (!canli) return;
+      canli = false; kutu.classList.remove("canli"); canliSerit.hidden = true; if (canliDug) canliDug.setAttribute("aria-pressed", "false");
+      if (dinliyor) durdur();
+      ASISTAN.sus();
+      if (neden) uyari.textContent = neden;
+    }
+    // Canlı konuşma: dinler, yanıtı sesli söyler, yeniden dinler. Yalnızca sözün bittiği kesin bilinen yerde (sitede, cihaz sesiyle) açılır.
+    const canliDug = d && ASISTAN.canliVar() ? h("button.suz.canli-dug", { type: "button", "aria-pressed": "false", onclick: () => canli ? canliKapat() : canliAc() }, simge("mik"), "Canlı konuş") : null;
     const sesDug = ASISTAN.sesVar() ? h("button.suz", { type: "button", "aria-pressed": "false", onclick: e => {
       sesli = !sesli; e.currentTarget.classList.toggle("on", sesli); e.currentTarget.setAttribute("aria-pressed", String(sesli));
       const son = gecmis.filter(x => x.rol === "tavus").pop();
-      if (!sesli) ASISTAN.sus(); else if (son) ASISTAN.oku(son.metin);
+      if (!sesli) ASISTAN.sus(); else if (son) konus(son.metin);
     } }, "Sesli oku") : null;
     const govde = h("div.asistan-govde");
     function ac() {
-      govde.replaceChildren(akis, hazir, h("form.asistan-form", { onsubmit: e => { e.preventDefault(); gonder(giris.value); } }, giris, mik, gonderDug), h("div.asistan-alt", uyari, sesDug));
-      balon("tavus", "Merhaba! Birlikte düşünelim. Soruda nerede takıldın?");
+      govde.replaceChildren(akis, hazir, canliSerit, h("form.asistan-form", { onsubmit: e => { e.preventDefault(); gonder(giris.value); } }, giris, mik, gonderDug), h("div.asistan-alt", uyari, h("span.asistan-ses", sesDug, canliDug)));
+      balon("tavus", merak ? "Merhaba! Ben " + ASISTAN.TAM_AD + ". Neyi merak ediyorsun?" : "Merhaba! Ben " + AD + ". Birlikte düşünelim. Soruda nerede takıldın?");
       giris.focus({ preventScroll: true });
     }
-    const kutu = h("div.asistan", { role: "dialog", "aria-label": "Tavus'la düşün", onkeydown: e => { if (e.key === "Escape") asistanKapat(); } },
-      h("div.asistan-bas", h("img", { src: "img/t/yuz.webp", alt: "", width: "48", height: "48" }), h("div", h("b", "Tavus'la düşün"), h("small", "Yapay zekâ. Cevabı söylemez, ipucu verir.")),
+    const kutu = h("div.asistan" + (merak ? ".merak" : ""), { role: "dialog", "aria-label": ASISTAN.TAM_AD, onkeydown: e => { if (e.key === "Escape") asistanKapat(); } },
+      h("div.asistan-bas", h("img", { src: BILGE_YUZ, alt: "", width: "48", height: "48" }), h("div", h("b", ASISTAN.TAM_AD), h("small", merak ? "Yapay zekâ. Merak ettiğini sor." : "Yapay zekâ. Cevabı söylemez, ipucu verir.")),
         h("button.asistan-kapat", { type: "button", "aria-label": "Kapat", onclick: asistanKapat }, simge("kapat"))),
       govde);
-    document.body.append(kutu); asistanEl = kutu;
+    // Geniş ekranda pencere oyunun yanındaki sütuna oturur (şablon listesinin yerine): soruyu ve seçenekleri örtmez. Dar ekranda alttan açılır.
+    const sarmal = merak ? null : document.querySelector(".playwrap");
+    if (sarmal) { sarmal.classList.add("asistanli"); kutu.classList.add("yanda"); sarmal.append(kutu); } else document.body.append(kutu);
+    asistanEl = kutu;
     // Ekran klavyesi açılınca pencere klavyenin üstüne oturur (telefonda yazı kutusu klavyenin altında kalmasın).
     const vv = window.visualViewport;
     const otur = () => { kutu.style.setProperty("--klavye", Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + "px"); kutu.style.setProperty("--gorunen", Math.round(vv.height) + "px"); };
     if (vv) { vv.addEventListener("resize", otur); vv.addEventListener("scroll", otur); otur(); }
     kutu.birak = () => {
       if (vv) { vv.removeEventListener("resize", otur); vv.removeEventListener("scroll", otur); }
-      if (d && dinliyor) { try { const s = d.stop(); s && s.catch && s.catch(() => {}); } catch (err) {} }
+      canli = false;
+      if (d && dinliyor) durdur();
+      if (sarmal) sarmal.classList.remove("asistanli");
     };
     let onayli = false;
-    try { onayli = localStorage.getItem("ko-asistan") === "1"; } catch (e) {}
+    try { onayli = localStorage.getItem("ko-asistan") === "2"; } catch (e) {}
     if (onayli) return ac();
-    // İlk açılışta yetişkine bilgi: neyin nereye gittiği ve sınırları.
-    const tamam = h("button.go", { type: "button", onclick: () => { try { localStorage.setItem("ko-asistan", "1"); } catch (e) {} ac(); } }, "Anladım, aç");
+    // İlk açılışta yetişkine bilgi: neyin nereye gittiği ve sınırları. (Anahtar değeri "2": mikrofon bilgisi eklendi, bir kez yeniden gösterilir.)
+    const tamam = h("button.go", { type: "button", onclick: () => { try { localStorage.setItem("ko-asistan", "2"); } catch (e) {} ac(); } }, "Anladım, aç");
     govde.replaceChildren(h("div.asistan-bilgi",
-      h("p", h("b", "Öğretmen ya da veli için. "), "Tavus bir yapay zekâ asistanıdır. Öğrencinin yazdıkları, yanıt üretmek için Anthropic'in Claude modeline gönderilir; bu sitede saklanmaz."),
-      h("p", "Asistan cevabı söylemez, ipucu ve sorularla düşündürür. Yine de yanılabilir; yetişkin gözetiminde kullanın."), tamam));
+      h("p", h("b", "Öğretmen ya da veli için. "), ASISTAN.TAM_AD + " bir yapay zekâ asistanıdır. Öğrencinin yazdıkları, yanıt üretmek için Anthropic'in Claude modeline gönderilir; bu sitede saklanmaz."),
+      d && ASISTAN.tur() === "sunucu" ? h("p", "Mikrofon açılırsa öğrencinin sesi, yazıya çevrilmek üzere tarayıcının ses tanıma hizmetine gider.") : null,
+      h("p", merak ? "Asistan çocukların merak ettiği soruları kısaca yanıtlar. Yanılabilir; yetişkin gözetiminde kullanın." : "Asistan cevabı söylemez, ipucu ve sorularla düşündürür. Yine de yanılabilir; yetişkin gözetiminde kullanın."), tamam));
     tamam.focus({ preventScroll: true });
   }
 
@@ -972,13 +1043,14 @@
     asistanKapat();
     const opts = shuffle(q.o.map((x, i) => Object.assign(norm(x), { ok: i === 0 })));
     let tried = false, done = false;
+    const bilge = asistanDugme(q);
     const grid = h("div.opts" + (q.ctx ? ".baglam" : ""));
     opts.forEach(op => {
       const b = h("button.opt", { type: "button", onclick: () => {
         if (done) return;
         if (op.ok) { done = true; b.classList.add("ok"); beep(true); setTimeout(() => cb(!tried), 900); }
         else if (once) { done = true; b.classList.add("bad"); beep(false); [...grid.querySelectorAll(".opt")].forEach((x, k) => { if (opts[k].ok) x.classList.add("ok"); }); setTimeout(() => cb(false), 1300); }
-        else { tried = true; b.classList.add("bad"); b.disabled = true; beep(false); }
+        else { tried = true; b.classList.add("bad"); b.disabled = true; beep(false); if (bilge) bilge.durt(); }
       } }, op.e ? h("span.oe", { "aria-hidden": "true" }, op.e) : null, h("span.ot" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t));
       grid.append(h("div.optw", b,
         q.so !== 0 && speakable(op.t) ? h("button.ospk", { type: "button", "aria-label": op.t + " seçeneğini dinle", onclick: () => say(op.t) }, "🔊") : null));
@@ -989,9 +1061,8 @@
         qeEl(q.e),
         h("h2", q.q),
         h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle"),
-        asistanDugme(q)),
+        bilge),
       grid);
-    if (asistanOto) { asistanOto = false; if (q.o && typeof ASISTAN !== "undefined" && ASISTAN.acik()) later(() => asistanAc(q), 500); }
     say([exprOf(q.e), q.q]);
     warm(readAll(q, opts));
   }
@@ -1085,6 +1156,7 @@
       const q = qs[i];
       const opts = shuffle(q.o.map((x, k) => Object.assign(norm(x), { ok: k === 0 })));
       let tried = false, done = false;
+      asistanKapat(); const bilge = asistanDugme(q);
       const sky = h("div.sky");
       const lanes = shuffle([0, 1, 2]);
       opts.forEach((op, k) => {
@@ -1094,13 +1166,13 @@
           onclick: () => {
             if (done) return;
             if (op.ok) { done = true; b.classList.add("pop"); beep(true); setTimeout(() => { if (!tried) score++; st.mark(i, !tried, q); i++; next(); }, 700); }
-            else { tried = true; b.classList.add("gone"); b.disabled = true; beep(false); }
+            else { tried = true; b.classList.add("gone"); b.disabled = true; beep(false); if (bilge) bilge.durt(); }
           } }, op.e ? h("span.be", { "aria-hidden": "true" }, op.e) : null, h("span.bt" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t));
         sky.append(b);
       });
       st.body.replaceChildren(
         h("div.q.slim", qeEl(q.e), h("h2", q.q),
-          h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")),
+          h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle"), bilge),
         sky);
       requestAnimationFrame(() => sky.style.setProperty("--travel", (sky.clientHeight + 220) + "px"));
       say([exprOf(q.e), q.q]); warm(readAll(q, opts));
@@ -1756,19 +1828,20 @@
       if (i >= qs.length) return finish(g, o, st.body, score, qs.length);
       const q = qs[i]; const opts = shuffle(q.o.map((x, k) => Object.assign(norm(x), { ok: k === 0 })));
       let tried = false, done = false; const air = h("div.air"); const lanes = shuffle([0, 1, 2]);
+      asistanKapat(); const bilge = asistanDugme(q);
       opts.forEach((op, k) => {
         const b = h("button.fruit", { type: "button",
           style: "--lane:" + lanes[k] + ";animation-duration:" + (10 + k * 2.2).toFixed(1) + "s;animation-delay:-" + (k * 3.4 + Math.random() * 2).toFixed(1) + "s",
           onclick: () => {
             if (done) return;
             if (op.ok) { done = true; b.classList.add("pop"); beep(true); setTimeout(() => { if (!tried) score++; st.mark(i, !tried, q); i++; next(); }, 700); }
-            else { tried = true; b.classList.add("gone"); b.disabled = true; beep(false); }
+            else { tried = true; b.classList.add("gone"); b.disabled = true; beep(false); if (bilge) bilge.durt(); }
           } }, h("span.fr", { "aria-hidden": "true" }, FR[k % 3]),
           h("span.plate", op.e ? h("span.be", { "aria-hidden": "true" }, op.e) : null, h("span.bt" + (!op.e && op.t.length <= 3 ? ".big" : ""), op.t)));
         air.append(b);
       });
       st.body.replaceChildren(
-        h("div.q.slim", qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle")), air);
+        h("div.q.slim", qeEl(q.e), h("h2", q.q), h("button.listen", { type: "button", onclick: () => say(readAll(q, opts)) }, "🔊 Dinle"), bilge), air);
       requestAnimationFrame(() => air.style.setProperty("--travel", (air.clientWidth + 260) + "px"));
       say([exprOf(q.e), q.q]); warm(readAll(q, opts));
     })();

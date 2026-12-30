@@ -1,6 +1,7 @@
-# Tavus'la düşün penceresini tarayıcıda dener: sayfaya sahte bir "claude" yeteneği verilir (gerçek modele gidilmez).
+# Bilge Baykuş (yapay zekâ asistanı) penceresini tarayıcıda dener. Gerçek modele gidilmez:
+# birinci sahnede sayfaya sahte bir "claude" yeteneği verilir, ikinci sahnede sunucu ucu, ses tanıma ve cihaz sesi taklit edilir.
 # Kullanım: python3 tools/asistan_denet.py [genişlik] [çekim klasörü]   (yerel sunucu 8765 kapısında açık olmalı)
-import json, sys, re, locale
+import json, sys, re
 from playwright.sync_api import sync_playwright
 SAHTE = """window.__cagri = []; window.__okunan = [];
 window.claude = { use: async ad => ad === 'sample' ? Object.assign(async (mesajlar, ayar) => {
@@ -15,6 +16,20 @@ window.claude = { use: async ad => ad === 'sample' ? Object.assign(async (mesajl
     if (ayar && ayar.onText) { ayar.onText({ text: y.slice(0, 12), delta: y.slice(0, 12) }); ayar.onText({ text: y, delta: y.slice(12) }); }
     return { text: y, truncated: false };
   }, {}) : ad === 'tts' ? { speak: async (m, a) => { window.__okunan.push([m, a]); }, stop() {}, onState() {} } : null };"""
+# Sitede tarayıcının ses tanıması ve cihaz sesi: window.__soz doluysa dinleme o sözü bir kez "duyar", boşsa sessizlikle biter.
+SES = """try { localStorage.setItem('ko-tanitim', '1') } catch (e) {}
+window.__tanima = []; window.__soylenen = []; window.__soz = '';
+class SahteTanima {
+  constructor() { window.__tanima.push(this); }
+  start() { setTimeout(() => { this.onstart && this.onstart(); const soz = window.__soz; window.__soz = '';
+    setTimeout(() => { if (soz && this.onresult) this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: soz }], { isFinal: true })] }); this.onend && this.onend(); }, 60); }, 10); }
+  stop() {} abort() {}
+}
+window.SpeechRecognition = window.webkitSpeechRecognition = SahteTanima;
+window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'tr-TR', name: 'Google Türkçe' }], cancel() {}, speak(u) { window.__soylenen.push(u.text); setTimeout(() => u.onend && u.onend(), 40); } } });"""
+ORTUSME = """() => { const a = document.querySelector('.asistan').getBoundingClientRect();
+  return [...document.querySelectorAll('.opts .opt, .q h2')].filter(e => { const r = e.getBoundingClientRect(); return r.left < a.right - 1 && r.right > a.left + 1 && r.top < a.bottom - 1 && r.bottom > a.top + 1; }).length; }"""
 gen = int(sys.argv[1]) if len(sys.argv) > 1 else 1280
 hat = []
 def dogru(k, ad):
@@ -26,21 +41,33 @@ with sync_playwright() as pw:
     p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(900)
     dogru(p.evaluate("BANK.DENEME") is True, "Claude'daki kopyada deneme modu kendiliğinden açık")
     p.locator("#games .oyunkart.test").click(); p.get_by_role("button", name="Başla").click(); p.wait_for_timeout(900)
-    dogru(p.locator(".tavusla").count() == 1, "soru ekranında Tavus'la düşün düğmesi var")
+    dogru(p.locator(".tavusla").count() == 1 and "Bilge'ye sor" in p.locator(".tavusla").inner_text() and p.locator(".tavusla.durt").count() == 0, "soru ekranında Bilge'ye sor düğmesi var")
+    dogru(p.locator(".tavusla img").evaluate("e => e.complete && e.naturalWidth > 0"), "düğmedeki Bilge resmi yükleniyor")
+    # yanlış bir seçeneğe dokununca düğme kendini gösterir, pencere kendiliğinden açılmaz
+    for _ in range(5):
+        p.evaluate("(() => { const e = document.querySelector('.opts .opt:not(.bad):not(.ok):not([disabled])'); e && e.click(); })()"); p.wait_for_timeout(250)
+        if p.locator(".opts .opt.bad").count(): break
+        p.wait_for_timeout(1200)
+    dogru(p.locator(".opts .opt.bad").count() >= 1 and p.locator(".tavusla.durt").count() == 1 and "Takıldın mı" in p.locator(".tavusla").inner_text() and p.locator(".asistan").count() == 0, "yanlış cevaptan sonra düğme kendini gösterir, pencere kendiliğinden açılmaz")
     soru = p.locator(".q h2").inner_text()
     p.locator(".tavusla").click(); p.wait_for_timeout(200)
-    dogru("yapay zekâ" in p.locator(".asistan-bilgi").inner_text(), "ilk açılışta yetişkine bilgi verilir")
+    dogru("yapay zekâ" in p.locator(".asistan-bilgi").inner_text() and "Mikrofon" not in p.locator(".asistan-bilgi").inner_text(), "ilk açılışta yetişkine bilgi verilir")
     p.get_by_role("button", name="Anladım, aç").click(); p.wait_for_timeout(200)
-    dogru("Merhaba" in p.locator(".msj.tavus").first.inner_text() and p.evaluate("__cagri.length") == 0, "karşılama modele sorulmadan gelir")
+    konum = p.locator(".asistan").evaluate("e => getComputedStyle(e).position")
+    if gen >= 1000:
+        dogru(konum == "sticky" and p.evaluate(ORTUSME) == 0 and not p.locator(".switch").is_visible(), "geniş ekranda pencere oyunun yanına oturur: soruyu ve seçenekleri örtmez (" + konum + ")")
+    else: dogru(konum == "fixed", "dar ekranda pencere alttan açılır (" + konum + ")")
+    dogru("Merhaba" in p.locator(".msj.tavus").first.inner_text() and "Bilge" in p.locator(".asistan-bas").inner_text() and p.evaluate("__cagri.length") == 0, "karşılama modele sorulmadan gelir")
     p.locator(".asistan-hazir .suz", has_text="Soruyu anlamadım").click(); p.wait_for_timeout(500)
     cg = p.evaluate("__cagri")
-    dogru(len(cg) == 1 and cg[0]["model"] == "claude-haiku-5-5" and cg[0]["cache"] is False and soru in cg[0]["mesajlar"][0]["content"] and "Doğru cevabı asla söyleme" in cg[0]["mesajlar"][0]["content"], "ilk mesaj kurallarla ve soruyla birlikte, Haiku ile gider")
+    dogru(len(cg) == 1 and cg[0]["model"] == "claude-haiku-5-5" and cg[0]["cache"] is False and soru in cg[0]["mesajlar"][0]["content"] and "Doğru cevabı asla söyleme" in cg[0]["mesajlar"][0]["content"] and "Adın Bilge" in cg[0]["mesajlar"][0]["content"], "ilk mesaj kurallarla ve soruyla birlikte, Haiku ile gider")
     dogru("ne isteniyor" in p.locator(".msj.tavus").last.inner_text(), "yanıt pencerede görünür")
     if p.locator(".asistan-alt .suz", has_text="Sesli oku").count():
         p.locator(".asistan-alt .suz", has_text="Sesli oku").click(); p.wait_for_timeout(150)
         ok = p.evaluate("__okunan")
         dogru(len(ok) == 1 and ok[0][1]["language"] == "tr" and ok[0][1]["rate"] == 0.9, "Sesli oku son yanıtı Türkçe ve 0,9 hızla okutur")
     else: dogru(False, "Sesli oku düğmesi yok")
+    dogru(p.locator(".asistan-mik").count() == 0 and p.locator(".canli-dug").count() == 0, "Claude'daki kopyada yetenek vermezse mikrofon yok; canlı konuşma yalnızca sitede")
     p.fill(".asistan-form .girdi", "bir ipucu ver, telefonum 0507 123 45 67, e-postam a@b.com"); p.locator(".asistan-form .go").click(); p.wait_for_timeout(700)
     cg = p.evaluate("__cagri"); son = p.locator(".msj.tavus").last.inner_text(); benim = p.locator(".msj.ben").last.inner_text()
     dogru("0507" not in benim and "a@b.com" not in benim and "0507" not in json.dumps(cg, ensure_ascii=False), "telefon ve e-posta gönderilmeden silinir: " + benim)
@@ -59,20 +86,23 @@ with sync_playwright() as pw:
     if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_{gen}.png")
     tas = p.evaluate("document.documentElement.scrollWidth > innerWidth + 1"); dogru(not tas, "sayfa yana taşmıyor")
     p.locator(".asistan-kapat").click(); p.wait_for_timeout(150)
-    dogru(p.locator(".asistan").count() == 0, "pencere kapanır")
+    dogru(p.locator(".asistan").count() == 0 and p.locator(".playwrap.asistanli").count() == 0 and (gen < 1000 or p.locator(".switch").is_visible()), "pencere kapanır, şablon listesi geri gelir")
     p.locator(".tavusla").click(); p.wait_for_timeout(200)
     dogru(p.locator(".msj").count() == 1, "yeniden açınca eski konuşma yok")
-    o = p.locator(".opts .opt:not(.bad):not(.ok)")
     for _ in range(6):
         if p.locator(".q h2").inner_text() != soru: break
         p.evaluate("(() => { const e = document.querySelector('.opts .opt:not(.bad):not(.ok):not([disabled])'); e && e.click(); })()"); p.wait_for_timeout(1300)
-    dogru(p.locator(".asistan").count() == 0, "soru değişince pencere kapanır")
+    dogru(p.locator(".asistan").count() == 0 and p.locator(".tavusla.durt").count() == 0, "soru değişince pencere kapanır, düğme sakin hâline döner")
+    # Balon Patlat'ta da düğme var
+    p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(800)
+    p.locator("#games .oyunkart.balon").click(); p.get_by_role("button", name="Başla").click(); p.wait_for_timeout(900)
+    dogru(p.locator(".q .tavusla").count() == 1, "Balon Patlat'ta da Bilge'ye sor düğmesi var")
     dogru(not js, "sayfa hatası yok: " + " | ".join(js[:2]))
     b.close()
-# İkinci sahne: site (Claude yeteneği yok). Sunucu ucu taklit edilir: önce "anahtar yok", sonra yanıt. Kısayol düğmesi de burada denenir.
+# İkinci sahne: site (Claude yeteneği yok). Sunucu ucu taklit edilir: önce "anahtar yok", sonra yanıt. Mikrofon, canlı konuşma ve merak modu burada denenir.
 with sync_playwright() as pw:
     b = pw.chromium.launch(); c = b.new_context(viewport={"width": gen, "height": 860 if gen > 600 else 780})
-    c.add_init_script("try { localStorage.setItem('ko-tanitim', '1') } catch (e) {}")
+    c.add_init_script(SES)
     p = c.new_page(); js = []; gelen = []
     p.on("pageerror", lambda e: js.append(str(e)[:200]))
     CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey, x-client-info", "access-control-allow-methods": "POST, OPTIONS"}
@@ -84,9 +114,12 @@ with sync_playwright() as pw:
         route.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({"yanit": "Sence bu soruda bizden ne isteniyor?"}, ensure_ascii=False))
     p.route("**/functions/v1/tavus-asistan", uc)
     p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)
-    dogru(p.get_by_role("button", name="Asistanı dene").count() >= 1, "site: ana sayfada Asistanı dene düğmesi var")
-    p.get_by_role("button", name="Asistanı dene").first.click(); p.wait_for_timeout(1500)
-    dogru(p.locator(".q h2").count() == 1 and p.locator(".asistan").count() == 1, "site: düğme bir soruyu açar, pencere kendiliğinden gelir")
+    dogru(p.get_by_role("button", name="Merak ettiğini sor").count() >= 1 and p.get_by_role("button", name="Soru çözerken dene").count() >= 1, "site: ana sayfada Bilge Baykuş bandı var")
+    dogru(p.locator(".bilge-resim").count() == 1 and p.locator(".bilge-resim").evaluate("e => e.complete && e.naturalWidth > 0"), "site: banttaki Bilge resmi yükleniyor")
+    p.get_by_role("button", name="Soru çözerken dene").first.click(); p.wait_for_timeout(1500)
+    dogru(p.locator(".q h2").count() == 1 and p.locator(".asistan").count() == 0 and p.locator(".tavusla.durt").count() == 1 and "Bilge burada" in p.locator(".tavusla").inner_text(), "site: düğme bir soruyu açar; pencere kendiliğinden gelmez, Bilge düğmesi kendini gösterir")
+    p.locator(".tavusla").click(); p.wait_for_timeout(200)
+    dogru("Mikrofon" in p.locator(".asistan-bilgi").inner_text(), "site: ilk açılıştaki bilgi mikrofonda sesin nereye gittiğini söyler")
     p.get_by_role("button", name="Anladım, aç").click(); p.wait_for_timeout(200)
     p.locator(".asistan-hazir .suz", has_text="Bir ipucu ver").click(); p.wait_for_timeout(600)
     dogru("anahtarı henüz girilmedi" in p.locator(".msj.tavus").last.inner_text(), "site: anahtar girilmemişse bunu söyler")
@@ -94,12 +127,34 @@ with sync_playwright() as pw:
     dogru("ne isteniyor" in p.locator(".msj.tavus").last.inner_text(), "site: sunucu yanıt verince pencerede görünür")
     g = gelen[-1] if gelen else {"apikey": "", "govde": {}}
     dogru(len(gelen) == 2 and g["apikey"].startswith("sb_publishable_") and g["govde"]["baglam"]["dogru"] in g["govde"]["baglam"]["secenekler"] and g["govde"]["mesajlar"][-1]["metin"] == "Nereden başlamalıyım?", "site: uca herkese açık anahtar, soru bilgisi ve konuşma gider")
-    dogru(p.locator(".asistan-mik").count() == 0 and p.locator(".asistan-alt .suz").count() == 0, "site: mikrofon ve sesli okuma yok (cihazın sesi kullanılmaz)")
+    dogru(p.locator(".asistan-mik").count() == 1 and p.locator(".asistan-alt .suz", has_text="Sesli oku").count() == 1 and p.locator(".canli-dug").count() == 1, "site: mikrofon, sesli okuma ve canlı konuşma düğmeleri var")
+    # konuşarak yazma: söz yazı kutusuna düşer, kendiliğinden gönderilmez
+    once = p.locator(".msj.ben").count(); p.evaluate("window.__soz = 'bu soruyu anlamadım'"); p.locator(".asistan-mik").click(); p.wait_for_timeout(300)
+    dogru(p.locator(".asistan-form .girdi").input_value() == "bu soruyu anlamadım" and p.locator(".msj.ben").count() == once and p.evaluate("__tanima.length") == 1 and p.evaluate("__tanima[0].lang") == "tr-TR", "site: mikrofonla söylenen söz yazı kutusuna düşer, kendiliğinden gönderilmez")
+    p.fill(".asistan-form .girdi", "")
+    # canlı konuşma: dinler, gönderir, yanıtı sesli söyler, yeniden dinler; iki kez duymazsa kapanır
+    p.evaluate("window.__soz = 'bir ipucu verir misin'"); p.locator(".canli-dug").click(); p.wait_for_timeout(120)
+    dogru(p.locator(".asistan-canli").is_visible() and p.locator(".canli-dug").get_attribute("aria-pressed") == "true", "site: canlı konuşma açılınca durum şeridi görünür")
+    p.wait_for_timeout(500)
+    dogru(p.locator(".msj.ben").last.inner_text() == "bir ipucu verir misin" and "ne isteniyor" in p.locator(".msj.tavus").last.inner_text() and p.evaluate("__soylenen").count("Sence bu soruda bizden ne isteniyor?") == 1, "site: canlı konuşmada söylenen söz gönderilir, yanıt sesli söylenir")
+    dogru(p.evaluate("__tanima.length") >= 3, "site: yanıt bitince yeniden dinlemeye geçer")
+    p.wait_for_timeout(1400)
+    dogru(not p.locator(".asistan-canli").is_visible() and "duyamadım" in p.locator(".asistan-not").inner_text() and p.locator(".canli-dug").get_attribute("aria-pressed") == "false", "site: iki kez üst üste söz duyulmazsa canlı konuşma kapanır")
     if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_site_{gen}.png")
+    # merak modu: ana sayfada soru olmadan açılır; uca soru bilgisi değil "merak" gider
+    p.goto("about:blank"); p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)
+    p.get_by_role("button", name="Merak ettiğini sor").first.click(); p.wait_for_timeout(300)
+    dogru(p.locator(".asistan.merak").count() == 1 and "Neyi merak ediyorsun" in p.locator(".msj.tavus").first.inner_text() and p.locator(".asistan").evaluate("e => getComputedStyle(e).position") == "fixed", "site: Merak ettiğini sor penceresi ana sayfada açılır")
+    p.locator(".asistan-hazir .suz").first.click(); p.wait_for_timeout(600)
+    g = gelen[-1]["govde"]
+    dogru(g["baglam"].get("mod") == "merak" and "dogru" not in g["baglam"] and "soru" not in g["baglam"] and len(g["mesajlar"]) == 1 and p.locator(".msj.tavus").count() == 2, "site: merak modunda uca yalnızca mod, sınıf ve konuşma gider")
+    if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_merak_{gen}.png")
     dogru(not js, "site: sayfa hatası yok: " + " | ".join(js[:2]))
     # deneme kapalıyken hiçbir şey yok, uca istek gitmez
-    once = len(gelen); p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(800)
+    once = len(gelen); p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/"); p.wait_for_timeout(800)
+    yok = p.get_by_role("button", name="Merak ettiğini sor").count() == 0 and p.get_by_role("button", name="Soru çözerken dene").count() == 0 and p.locator(".bilge-resim").count() == 0
+    p.goto("about:blank"); p.goto("http://127.0.0.1:8765/#/2/hayat/2/HB.2.2.1"); p.wait_for_timeout(800)
     p.locator("#games .oyunkart.test").click(); p.get_by_role("button", name="Başla").click(); p.wait_for_timeout(900)
-    dogru(p.locator(".tavusla").count() == 0 and p.get_by_role("button", name="Asistanı dene").count() == 0 and len(gelen) == once, "deneme kapalıyken asistan görünmez, uca istek gitmez")
+    dogru(yok and p.locator(".tavusla").count() == 0 and len(gelen) == once, "deneme kapalıyken asistan görünmez, uca istek gitmez")
     b.close()
 print("asistan (" + str(gen) + " px): " + (str(len(hat)) + " hata" if hat else "sorun yok"))
