@@ -7,6 +7,8 @@ POZ['dur']=dict(el=[(-.92,-.34,1.02),(.92,-.34,1.02)],dir=[(-.92,.02,1.38),(.92,
 POZ['sevinc']=dict(el=[(-1.16,-.25,2.42),(1.16,-.25,2.42)],dir=[(-1.12,0,1.62),(1.12,0,1.62)],ay=[(-.34,0,0),(.34,0,0)],z=0,b=.04)
 T={}
 # --- türler: her biri renkler (gövde, gölge, krem, koyu, pembe) ve aslandan farkları
+import os
+GAGA_AC=float(os.environ.get('GAGA_AC','0'));KIRP=float(os.environ.get('KIRP','0'))   # konuşma kareleri: gaga açıklığı (0-1), göz kapağı (0 açık, 1 kapalı)
 def _yk(P,d,taban,uc,r0,r1,kal):
     """yassı, sivri kulak (tilki, tavşan): koni dilimi, önü oyuk"""
     k=np.maximum(rc(P,taban,uc,r0,r1),np.abs(P[...,1]-taban[1])-kal)
@@ -54,8 +56,20 @@ def baykus_kafa(P,d):return bir(d,rc(P,(.50,.08,1.46),(.76,.02,1.98),.21,.035),.
 def baykus_kr(P,C,Q):
     z=Q[...,2];C=kar(C,lin(TK),yumusak(1.15,1.6,z)*.55)
     C=kar(C,lin(KR),yumusak(.25,.6,gurultu(Q,11,3))*yumusak(1.25,1.5,z)*.45)
-    return kar(C,lin(KR),1-yumusak(-.05,.06,ell(Q,(.41,-.52,.86),(.50,.42,.50))))
-def baykus_parca(KM,AG):gaga(KM,(0,-.70,.76),(0,-1.02,.48),.16,.035,'f2a23a')
+    C=kar(C,lin(KR),1-yumusak(-.05,.06,ell(Q,(.41,-.52,.86),(.50,.42,.50))))
+    if KIRP>0:   # kapalı göz: kapağın kenarı boyunca koyu kirpik çizgisi
+        kenar=.88+.345*(.84-1.72*KIRP)-.9*(Q[...,0]-.40+.015)**2;gm=1-yumusak(.04,.09,ell(Q,(.40,-.585,.88),(.295,.27,.345)))
+        C=kar(C,lin('dcae7a'),gm*yumusak(-.012,.03,Q[...,2]-kenar)*.9)                       # kapak: yüz diskinden koyu, ten rengi
+        C=kar(C,lin(KH),(1-yumusak(.014,.040,np.abs(Q[...,2]-kenar-.012)))*gm)                # kirpik çizgisi
+    return C
+def baykus_parca(KM,AG):
+    ac=GAGA_AC
+    if ac<=0:return gaga(KM,(0,-.70,.76),(0,-1.02,.48),.16,.035,'f2a23a')
+    # konuşan gaga: üst gaga biraz kalkar, alt gaga aşağı açılır, arada koyu ağız içi görünür
+    gaga(KM,(0,-.70,.775),(0,-1.035,.50+.04*ac),.16,.035,'f2a23a')
+    th=math.radians(41+44*ac);u=.35;aa=(0,-.71,.69);ab=(0,aa[1]-math.cos(th)*u,aa[2]-math.sin(th)*u)
+    gaga(KM,aa,ab,.13,.036,'e58f22')
+    kure((0,-.86,.555-.045*ac),(.078,.080,.040+.060*ac),mat(.7,'5a1418'),par=KM)
 def baykus_gr(P,C,UZ,p):
     m=1-yumusak(-.02,.07,ell(P,(0,-.42,1.12),(.40,.42,.62)))
     return kar(C,lin(T_),m*yumusak(.25,.6,gurultu(P,10,5))*.85)
@@ -146,7 +160,7 @@ def hayvan(tur,p,TEL=1.0,AG=.55):
             k=ell(P,(.68,.10,1.50),(.31,.15,.33),(0,.38,0));k=oy(k,ell(P,(.67,-.07,1.50),(.20,.13,.21),(0,.38,0)),.07);d=bir(d,k,.12)
         if 'kafa_ek' in T:d=T['kafa_ek'](P,d)
         g=ell(P,GZ[1],GR);d=oy(d,g-.012,.05) # göz çukuru
-        kp=np.maximum(np.abs(g-.016)-.020,(gz+GR[2]*.84-.9*(P[...,0]-gx+.015)**2-P[...,2]))   # üst göz kapağı
+        kp=np.maximum(np.abs(g-.016)-.020,(gz+GR[2]*(.84-1.72*KIRP)-.9*(P[...,0]-gx+.015)**2-P[...,2]))   # üst göz kapağı
         d=bir(d,kp,.05);ka=np.maximum(np.abs(g-.016)-.020,P[...,2]-(gz-GR[2]*.873)+.0*P[...,0]);d=bir(d,ka,.05)
         if T.get('burunluk',1):d=bir(d,ell(P,(.145,-.90,.505),(.185,.165,.150)),.07);d=bir(d,ell(P,(0,-.84,.235),(.18,.14,.10)),.09)
         if T.get('yele'):d=bir(d,ell(P,(0,.46,.84),(1.16,.40,1.10)),.22);d=bir(d,ell(P,(0,-.06,.0),(.66,.46,.32)),.16)

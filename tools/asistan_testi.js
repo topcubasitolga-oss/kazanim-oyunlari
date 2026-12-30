@@ -9,7 +9,7 @@ const oku = f => fs.readFileSync(path.join(kok, f), "utf8");
 
 /* ---- asistan.js ---- */
 function yukle(pencere) {
-  const k = vm.createContext({ window: pencere, console, Promise, setTimeout, clearTimeout, fetch: pencere && pencere.fetch });
+  const k = vm.createContext({ window: pencere, console, Promise, setTimeout, clearTimeout, setInterval, clearInterval, fetch: pencere && pencere.fetch });
   vm.runInContext(oku("asistan.js") + "\nthis.ASISTAN = ASISTAN;", k);
   return k.ASISTAN;
 }
@@ -80,8 +80,24 @@ const B = { sinif: 2, ders: "Hayat Bilgisi", cikti: "Sağlıklı beslenmeyi aç�
   tanima[0].onresult({ resultIndex: 0, results: [Object.assign([{ transcript: "gökyüzü neden mavi " }], { isFinal: true })] });
   await dk.stop(); await new Promise(r => setTimeout(r, 5));
   dogru(tanima[0].lang === "tr-TR" && tanima[0].interimResults === true && tanima[0].continuous === false && olay.join("|") === "hal:listening|ara:gökyüzü ned|kesin:gökyüzü neden mavi|hal:idle", "sitede konuşarak yazma Türkçe dinler; ara ve kesin sözü, başlama ve bitişi bildirir: " + olay.join("|"));
+  // Sitede ses seçilmeden konuşulmaz; seçim yapılınca cihazın en iyi Türkçe sesi konuşur
+  const secimsiz = await A5.oku("Merhaba");
+  dogru(secimsiz.sessiz === true && soylenen.length === 0 && A5.sesDurum().secili === "" && A5.sesDurum().cihaz === true && A5.sesDurum().model === "", "sitede ses seçilmeden yanıt okunmaz; cihaz sesi hazır, model sesi bu ortamda yok");
+  dogru(A5.sesSec("model") === false && A5.sesSec("cihaz") === true && A5.sesDurum().secili === "cihaz", "ses seçimi: olmayan ses seçilemez, cihaz sesi seçilir");
   await A5.oku("Merhaba");
   dogru(A5.sesVar() && A5.canliVar() && soylenen.length === 1 && soylenen[0].text === "Merhaba" && soylenen[0].lang === "tr-TR" && soylenen[0].voice.name === "Google Türkçe", "sitede sesli yanıt cihazın en iyi Türkçe sesiyle okunur ve söz bitince çözülür; canlı konuşma açılabilir");
+  // Söz gerçekten başlarsa basla() çağrılır, düzey bildirilir, sonuç boştur; cümleler sırayla söylenir. Hiç başlamayan söz "sessiz" döner.
+  const s7 = [], o7 = [];
+  const A7 = yukle({ fetch: async () => cevap(), SpeechSynthesisUtterance: function (m) { this.text = m; }, speechSynthesis: { speaking: false, pending: false, getVoices: () => sesler, cancel() {}, speak(u) { s7.push(u.text); setTimeout(() => { u.onstart && u.onstart(); setTimeout(() => u.onend && u.onend(), 5); }, 0); } } });
+  A7.hazirla(); A7.sesSec("cihaz");
+  const r7 = await A7.oku("Gökyüzü mavi görünür, çünkü ışık saçılır. Sence gün batarken gökyüzü neden kızarır?", { basla: () => o7.push("basla"), duzey: v => o7.push(v) });
+  dogru(Object.keys(r7).length === 0 && s7.length === 2 && /saçılır\.$/.test(s7[0]) && /kızarır\?$/.test(s7[1]) && o7[0] === "basla" && o7[o7.length - 1] === 0, "cihaz sesi cümle cümle söyler; başladığını ve bittiğini (düzey 0) bildirir: " + s7.length + " cümle");
+  dogru(secimsiz.sessiz === true && (await A5.oku("")).sessiz === true, "boş ya da hiç başlamayan söz sessiz sayılır");
+  // Cümle bölme ve sayı okuma (model sesi rakam ve işaret okumaz)
+  dogru(A5.cumleler("Evet! Harika bir soru. Arılar bal yapar.").length === 2 && A5.cumleler("  ").length === 0, "kısa cümle komşusuna eklenir: " + JSON.stringify(A5.cumleler("Evet! Harika bir soru. Arılar bal yapar.")));
+  const okunus1 = A5.sesMetni("3/4 ile 2,5 + 1 = 3,5 eder. 3. adımda 1.250 ve %20 var; 7 - 2 = 5, 4 × 6 = 24.");
+  dogru(okunus1 === "dörtte üç ile iki virgül beş artı bir eşittir üç virgül beş eder. üçüncü adımda bin iki yüz elli ve yüzde yirmi var; yedi eksi iki eşittir beş, dört çarpı altı eşittir yirmi dört.", "sayılar ve işaretler okunuşa çevrilir: " + okunus1);
+  dogru(A5.sesMetni("Cevap 12. Sonra 2/3 ve 1/2, 100 ve 1001.") === "Cevap on iki. Sonra üçte iki ve ikide bir, yüz ve bin bir.", "cümle sonundaki sayı sıra sayısı olmaz; kesirler bulunma ekiyle okunur: " + A5.sesMetni("Cevap 12. Sonra 2/3 ve 1/2, 100 ve 1001."));
   class SR2 { start() { setTimeout(() => this.onerror && this.onerror({ error: "not-allowed" }), 0); } stop() {} abort() {} }
   const A6 = yukle({ fetch: async () => cevap(), webkitSpeechRecognition: SR2, SpeechSynthesisUtterance: function () {}, speechSynthesis: { getVoices: () => [{ lang: "en-US", name: "X" }], cancel() {}, speak() {} } }); A6.hazirla();
   dogru((await A6.dikte().start().then(() => "", e => e.code)) === "not_granted" && !A6.sesVar() && !A6.canliVar(), "mikrofon izni verilmezse start reddeder; Türkçe ses yoksa sesli yanıt ve canlı konuşma kapalıdır");

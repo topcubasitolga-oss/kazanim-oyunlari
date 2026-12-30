@@ -691,7 +691,10 @@
         h("footer.altlik",
           h("p", "Taslak sürüm: sorular öğretim programına göre hazırlandı, yayından önce uzman ekip onayından geçecek. Oyuna hazır öğrenme çıktısı: " + ready + " / " + OUTS.length + "."),
           h("p", "Seslendirme: Piper (Türkçe ses fahrettin, İngilizce ses cori); " + SES_C.map(a => { const [c, g] = a.split("-"); return g + ". sınıf " + (COURSES.find(y => y.id === c) || {}).name; }).join(", ")
-            + " dersinde Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı). Sesler yapay zekâ ile üretilmiştir."),
+            + " dersinde Supertonic 3, M3 sesi (Supertone; model OpenRAIL-M lisanslı)."
+            + (ASISTAN_ACIK && ASISTAN.tur() === "sunucu" ? " " + ASISTAN.AD + "'nin sesli yanıtları aynı modelin M1 sesiyle cihazda üretilir." : "") + " Sesler yapay zekâ ile üretilmiştir."),
+          // Sitede model dosyaları da durur (ses/m: Bilge'nin sesi için tarayıcıya iner); lisansın kopyası onların yanındadır. Claude'daki kopyada model yoktur.
+          window.claude && window.claude.use ? null : h("p", h("a.altbag", { href: "ses/m/LICENSE-model-OpenRAIL-M.txt", target: "_blank", rel: "noopener" }, "Ses modelinin lisans metni (OpenRAIL-M)")),
           h("p", "Bilge Baykuş, arkadaşları ve oyun sahneleri Blender ile modellenip çizildi. Kart çizimleri: Microsoft Fluent Emoji (MIT), bayraklar: Twemoji (CC BY 4.0). Yazı tipi: Lexend (OFL).")))
     );
     // Seçimden sonra sayfa, yeni açılan bölüme kayar; odak oradaki ilk düğmeye geçer.
@@ -850,6 +853,31 @@
      Kurallar, taşıyıcı ve korumalar asistan.js içindedir. Konuşma yalnızca bu pencerede durur; pencere kapanınca silinir, hiçbir yere yazılmaz.
      Asistanı kullanmak puanı değiştirmez: sayılan yine öğrencinin ilk denemesidir. */
   const BILGE_YUZ = "img/b/yuz.webp";
+  /* Bilge'nin konuşan büstü (canlı konuşmada sahnede durur). Duruş resminin üstüne gaga ve göz katmanları oturur (tools/bilge_konusma.py;
+     yerler büstün yüzdesidir). agiz(0-1) ses düzeyine göre gagayı açar; göz kendiliğinden kırpılır. Resimler ilk kullanımda yüklenir. */
+  const BILGE_KARE = { en: 401, boy: 503, gaga: [48.88, 47.12, 26.93], goz: [32.92, 35.59, 61.85] };
+  function bilgeBust() {
+    const yol = "img/b/c/";
+    const kat = (ad, cls, yer) => h("img." + cls, { src: yol + ad + ".webp", alt: "", draggable: "false", decoding: "async", style: "left:" + yer[0] + "%;top:" + yer[1] + "%;width:" + yer[2] + "%" });
+    const g1 = kat("gaga-1", "bk-kat", BILGE_KARE.gaga), g2 = kat("gaga-2", "bk-kat", BILGE_KARE.gaga), k1 = kat("goz-1", "bk-kat.bk-goz", BILGE_KARE.goz), k2 = kat("goz-2", "bk-kat.bk-goz", BILGE_KARE.goz);
+    const el = h("div.bilge-bust", { "aria-hidden": "true" },
+      h("img.bk-dur", { src: yol + "dur.webp", alt: "", width: String(BILGE_KARE.en), height: String(BILGE_KARE.boy), draggable: "false" }), g1, g2, k1, k2);
+    const goster = (e, a) => { e.style.opacity = a ? "1" : "0"; };
+    const sakin = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let zaman = 0, son = 0, yasiyor = true;
+    function agiz(v) {   // 0 kapalı, 1 yarım, 2 açık
+      const a = v > 0.42 ? 2 : v > 0.14 ? 1 : 0;
+      if (a === son) return;
+      son = a; goster(g1, a === 1); goster(g2, a === 2);
+    }
+    // Göz kırpma: yarı kapalı, kapalı, yarı kapalı (toplam beşte bir saniye); 2-5 saniyede bir.
+    const adim = (f, ms) => { zaman = setTimeout(() => { if (yasiyor) f(); }, ms); };
+    function kirp() {
+      adim(() => { goster(k1, true); adim(() => { goster(k1, false); goster(k2, true); adim(() => { goster(k2, false); goster(k1, true); adim(() => { goster(k1, false); kirp(); }, 60); }, 90); }, 60); }, 2200 + Math.random() * 3000);
+    }
+    if (!sakin) kirp();
+    return { el, agiz, birak() { yasiyor = false; clearTimeout(zaman); } };
+  }
   let asistanEl = null, asistanGoster = false;   // asistanGoster: sıradaki soruda düğme kendini göstersin (Soru çözerken dene)
   function asistanKapat() { if (asistanEl) { const e = asistanEl; asistanEl = null; if (e.birak) e.birak(); e.remove(); ASISTAN.sus(); } }
   function asistanDugme(q) {
@@ -910,6 +938,7 @@
     const gecmis = [], benSay = () => gecmis.filter(x => x.rol === "ben").length;
     let bekliyor = false, sesli = false, kesin = "";   // kesin: konuşarak yazarken kesinleşen sözler
     let dinliyor = false, canli = false, bos = 0;       // canli: canlı konuşma açık; bos: üst üste duyulmayan dinleme sayısı
+    let bust = null, sesInik = null, yavasDendi = false; // bust: sahnedeki konuşan Bilge; sesInik: ses dosyaları bu cihaza indirilmiş mi
     const d = ASISTAN.dikte();
     const akis = h("div.asistan-akis", { "aria-live": "polite" });
     const balon = (rol, metin) => { const e = h("p.msj." + rol, metin); akis.append(e); akis.scrollTop = akis.scrollHeight; return e; };
@@ -917,10 +946,67 @@
     const gonderDug = h("button.go.kucuk", { type: "submit" }, "Gönder");
     const hazir = h("div.asistan-hazir", (merak ? ["Gökyüzü neden mavi?", "Arılar balı nasıl yapar?", "Ay neden şekil değiştirir?"] : ["Soruyu anlamadım", "Nereden başlamalıyım?", "Bir ipucu ver"]).map(s => h("button.suz", { type: "button", onclick: () => gonder(s) }, s)));
     const uyari = h("p.asistan-not", "Adını, adresini ya da telefonunu " + (d ? "söyleme, yazma" : "yazma") + ". Konuşma saklanmaz.");
-    const konus = y => { SES.stop(); return ASISTAN.oku(y); };   // oyunun kendi sesi sussun, sonra yanıt okunsun
+    const sitede = ASISTAN.tur() === "sunucu";   // sitede ses seçilir (Bilge'nin kendi sesi ya da cihazın sesi); Claude'daki kopyada sayfanın sesi vardır
     const canliDurum = h("span.canli-durum", { "aria-live": "polite" });
     const canliSerit = h("div.asistan-canli", { hidden: "" }, h("i.canli-isik", { "aria-hidden": "true" }), canliDurum, h("button.suz", { type: "button", onclick: () => canliKapat() }, "Bitir"));
-    const canliYaz = (t, hal) => { canliDurum.textContent = t; canliSerit.dataset.hal = hal; };
+    // Canlı konuşmanın sahnesi: Bilge'nin büstü; dinlerken halka, düşünürken üç nokta, konuşurken oynayan gaga.
+    const sahne = h("div.bilge-sahne", { hidden: "" }, h("i.bs-halka", { "aria-hidden": "true" }), h("span.bs-nokta", { "aria-hidden": "true" }, h("i"), h("i"), h("i")));
+    const canliYaz = (t, hal) => { canliDurum.textContent = t; canliSerit.dataset.hal = hal; sahne.dataset.hal = hal; if (bust && hal !== "konus") bust.agiz(0); };
+    // Yanıtı sesli söyler: oyunun kendi sesi susar; ses gerçekten başlayınca durum "konuşuyor" olur, gaga ses düzeyiyle oynar.
+    const konus = async y => {
+      SES.stop();
+      const r = await ASISTAN.oku(y, { basla: () => { if (canli && asistanEl === kutu) canliYaz(AD + " konuşuyor…", "konus"); }, duzey: v => { if (bust) bust.agiz(v); } });
+      if (asistanEl !== kutu) return r;
+      if (bust) bust.agiz(0);
+      const sd = ASISTAN.sesDurum();
+      if (r && (r.sessiz || r.hata)) uyari.textContent = sitede && sd.secili === "model" && r.hata ? AD + "'nin sesi açılamadı. Ses ayarından cihazın sesini seçebilirsin." : "Ses çıkmadı. Cihazının sesini aç; yine olmazsa Ses ayarından öbür sesi dene.";
+      else if (sitede && sd.yavas && sd.cihaz && !yavasDendi) {
+        yavasDendi = true;
+        uyari.replaceChildren("Bu cihaz " + AD + "'nin sesini yavaş üretiyor. ", h("button.metindug", { type: "button", onclick: () => { ASISTAN.sesSec("cihaz"); uyari.textContent = "Cihazın sesine geçildi."; } }, "Cihazın sesine geç"));
+      }
+      return r;
+    };
+    /* Ses seçimi (sitede). Bilge'nin kendi sesi ilk kullanımda bir kez iner; cihazın sesi hemen başlar. sonra(): seçimden sonra yapılacak iş
+       (sesli okumayı ya da canlı konuşmayı açmak). İndirme bitince "Başla" düğmesi çıkar: dinleme ve ses bir dokunuşla başlamalıdır. */
+    const sesKutu = h("div.asistan-seskutu", { hidden: "" });
+    const sesKapat = () => { sesKutu.hidden = true; sesKutu.replaceChildren(); };
+    function sesSor(sonra) {
+      const sd = ASISTAN.sesDurum(), mb = n => Math.round(n / 1e6);
+      const cihazSec = () => { ASISTAN.sesAc(); ASISTAN.sesSec("cihaz"); sesKapat(); sonra(); };
+      const modelSec = () => {
+        ASISTAN.sesAc(); ASISTAN.sesSec("model");
+        const dolan = h("i"), yazi = h("p.seskutu-not", "Hazırlanıyor…");
+        sesKutu.replaceChildren(h("b.seskutu-bas", AD + "'nin sesi hazırlanıyor"), h("div.seskutu-cubuk", { role: "progressbar", "aria-label": "Ses indiriliyor" }, dolan), yazi,
+          sd.cihaz ? h("button.metindug", { type: "button", onclick: cihazSec }, "Beklemeden cihazın sesiyle başla") : null);
+        ASISTAN.sesYukle((inen, toplam) => { dolan.style.width = Math.round(inen / toplam * 100) + "%"; yazi.textContent = inen < toplam ? mb(inen) + " / " + mb(toplam) + " MB" : "Kuruluyor…"; }).then(() => {
+          sesInik = true;
+          if (asistanEl !== kutu || sesKutu.hidden || ASISTAN.sesDurum().secili !== "model") return;
+          const basla = h("button.go.kucuk", { type: "button", onclick: () => { ASISTAN.sesAc(); sesKapat(); sonra(); } }, "Başla");
+          sesKutu.replaceChildren(h("b.seskutu-bas", AD + "'nin sesi hazır"), basla); basla.focus({ preventScroll: true });
+        }, () => {
+          if (asistanEl !== kutu || sesKutu.hidden) return;
+          sesKutu.replaceChildren(h("b.seskutu-bas", "Ses indirilemedi"), h("p.seskutu-not", "İnternet bağlantını denetle ya da cihazın sesiyle devam et."),
+            h("div.seskutu-dug", h("button.suz", { type: "button", onclick: modelSec }, "Yeniden dene"), sd.cihaz ? h("button.suz", { type: "button", onclick: cihazSec }, "Cihazın sesi") : null));
+        });
+      };
+      sesKutu.replaceChildren(h("b.seskutu-bas", AD + " hangi sesle konuşsun?"),
+        sd.model ? h("button.sessec", { type: "button", onclick: modelSec }, h("b", AD + "'nin kendi sesi"),
+          h("small", sesInik ? "Yapay zekâ sesi. Bu cihaza indirilmiş; birkaç saniyede açılır." : "Yapay zekâ sesi, doğal tınılı. Bir kez " + sd.boyut + " MB iner (Wi-Fi ile indir), sonra hep hazır.")) : null,
+        sd.cihaz ? h("button.sessec", { type: "button", onclick: cihazSec }, h("b", "Cihazın sesi"), h("small", "Hemen başlar. Ses cihaza göre değişir.")) : null,
+        h("button.metindug", { type: "button", onclick: sesKapat }, "Vazgeç"));
+      sesKutu.hidden = false; sesKutu.scrollIntoView({ block: "nearest" });
+    }
+    // Sesli okuma ya da canlı konuşma açılırken: ses seçilmiş ve hazırsa doğrudan sürer, değilse önce sorulur.
+    function sesIste(sonra) {
+      ASISTAN.sesAc();
+      if (!sitede) return sonra();
+      const sd = ASISTAN.sesDurum();
+      if (sd.secili === "cihaz" || (sd.secili === "model" && sd.model === "hazir")) return sonra();
+      if (sd.secili === "model" && sesInik) { ASISTAN.sesYukle().catch(() => {}); return sonra(); }   // önbellekten birkaç saniyede açılır; ilk yanıt onu bekler
+      if (!sd.model) { if (sd.cihaz) ASISTAN.sesSec("cihaz"); return sonra(); }
+      sesSor(sonra);
+    }
+    if (sitede) ASISTAN.sesOnbellekte().then(v => { sesInik = !!v; });
     async function gonder(ham) {
       const metin = ASISTAN.temizle(ham);
       if (!metin || bekliyor || benSay() >= ASISTAN.EN_COK_MESAJ) return;
@@ -946,7 +1032,7 @@
       if (bitti) { giris.disabled = true; gonderDug.disabled = true; uyari.textContent = merak ? "Şimdilik konuşmamız bu kadar. Merak ettiklerini öğretmenine de sor." : "Bu soru için konuşmamız bu kadar. Şimdi cevabını seç; takılırsan öğretmenine sor."; }
       if (canli) {
         // Canlı konuşma: yanıt sesli söylenir, söz bitince yeniden dinlenir (mikrofon Bilge'nin kendi sesini duymasın diye söz bitmeden açılmaz).
-        canliYaz(AD + " konuşuyor…", "konus");
+        // Ses hazırlanırken durum "düşünüyor" kalır; ses başlayınca "konuşuyor" olur (konus).
         await konus(y);
         if (asistanEl !== kutu || !canli) return;
         if (bitti) canliKapat(); else dinle();
@@ -967,7 +1053,7 @@
       } }, simge("mik"));
       const ekle = text => (kesin + " " + String(text == null ? "" : text)).trim().slice(0, ASISTAN.EN_UZUN);
       try {
-        d.onPartial(({ text }) => { giris.value = ekle(text); });                 // canlı tahmin: bir öncekinin yerine geçer
+        d.onPartial(({ text }) => { giris.value = ekle(text); if (canli && giris.value) canliDurum.textContent = "“" + giris.value + "”"; });   // canlı tahmin: bir öncekinin yerine geçer
         d.onFinal(({ text }) => { kesin = ekle(text); giris.value = kesin; });      // kesinleşen söz: sona eklenir
         d.onState(({ state }) => {
           const once = dinliyor; dinliyor = state === "listening"; mik.classList.toggle("on", dinliyor); mik.setAttribute("aria-pressed", String(dinliyor));
@@ -988,25 +1074,32 @@
     function canliAc() {
       if (canli || !d || benSay() >= ASISTAN.EN_COK_MESAJ) return;
       canli = true; bos = 0; kutu.classList.add("canli"); canliSerit.hidden = false; hazir.hidden = true; canliDug.setAttribute("aria-pressed", "true");
+      if (!bust) { bust = bilgeBust(); sahne.append(bust.el); }
+      sahne.hidden = false;
       dinle();
     }
     function canliKapat(neden) {
       if (!canli) return;
       canli = false; kutu.classList.remove("canli"); canliSerit.hidden = true; if (canliDug) canliDug.setAttribute("aria-pressed", "false");
+      sahne.hidden = true; if (bust) bust.agiz(0);
       if (dinliyor) durdur();
       ASISTAN.sus();
       if (neden) uyari.textContent = neden;
     }
     // Canlı konuşma: dinler, yanıtı sesli söyler, yeniden dinler. Yalnızca sözün bittiği kesin bilinen yerde (sitede, cihaz sesiyle) açılır.
-    const canliDug = d && ASISTAN.canliVar() ? h("button.suz.canli-dug", { type: "button", "aria-pressed": "false", onclick: () => canli ? canliKapat() : canliAc() }, simge("mik"), "Canlı konuş") : null;
-    const sesDug = ASISTAN.sesVar() ? h("button.suz", { type: "button", "aria-pressed": "false", onclick: e => {
-      sesli = !sesli; e.currentTarget.classList.toggle("on", sesli); e.currentTarget.setAttribute("aria-pressed", String(sesli));
+    const canliDug = d && ASISTAN.canliVar() ? h("button.suz.canli-dug", { type: "button", "aria-pressed": "false", onclick: () => canli ? canliKapat() : sesIste(canliAc) }, simge("mik"), "Canlı konuş") : null;
+    const sesliYap = (dug, acik) => {
+      sesli = acik; dug.classList.toggle("on", sesli); dug.setAttribute("aria-pressed", String(sesli));
       const son = gecmis.filter(x => x.rol === "tavus").pop();
       if (!sesli) ASISTAN.sus(); else if (son) konus(son.metin);
-    } }, "Sesli oku") : null;
+    };
+    const sesDug = ASISTAN.sesVar() ? h("button.suz.sesli-dug", { type: "button", "aria-pressed": "false", onclick: e => { const dug = e.currentTarget; if (sesli) sesliYap(dug, false); else sesIste(() => sesliYap(dug, true)); } }, "Sesli oku") : null;
+    // Ses ayarı (sitede, iki sesten biri seçilebiliyorsa): sonradan öbür sese geçmek için.
+    const sesAyar = sitede && ASISTAN.sesDurum().model && ASISTAN.sesVar() ? h("button.suz.ses-ayar", { type: "button", onclick: () => { ASISTAN.sus(); sesSor(() => {}); } }, "Ses ayarı") : null;
     const govde = h("div.asistan-govde");
     function ac() {
-      govde.replaceChildren(akis, hazir, canliSerit, h("form.asistan-form", { onsubmit: e => { e.preventDefault(); gonder(giris.value); } }, giris, mik, gonderDug), h("div.asistan-alt", uyari, h("span.asistan-ses", sesDug, canliDug)));
+      govde.replaceChildren(sahne, canliSerit, akis, hazir, sesKutu, h("form.asistan-form", { onsubmit: e => { e.preventDefault(); if (sesli) ASISTAN.sesAc(); gonder(giris.value); } }, giris, mik, gonderDug),
+        h("div.asistan-alt", uyari, h("span.asistan-ses", sesDug, canliDug, sesAyar)));
       balon("tavus", merak ? "Merhaba! Ben " + ASISTAN.TAM_AD + ". Neyi merak ediyorsun?" : "Merhaba! Ben " + AD + ". Birlikte düşünelim. Soruda nerede takıldın?");
       giris.focus({ preventScroll: true });
       if (ilk) { const y = ilk; ilk = ""; gonder(y); }
@@ -1027,6 +1120,7 @@
     kutu.birak = () => {
       if (vv) { vv.removeEventListener("resize", otur); vv.removeEventListener("scroll", otur); }
       canli = false;
+      if (bust) { bust.birak(); bust = null; }
       if (d && dinliyor) durdur();
       if (sarmal) sarmal.classList.remove("asistanli");
     };
@@ -1038,6 +1132,7 @@
     govde.replaceChildren(h("div.asistan-bilgi",
       h("p", h("b", "Öğretmen ya da veli için. "), ASISTAN.TAM_AD + " bir yapay zekâ asistanıdır. Öğrencinin yazdıkları, yanıt üretmek için Anthropic'in Claude modeline gönderilir; bu sitede saklanmaz."),
       d && ASISTAN.tur() === "sunucu" ? h("p", "Mikrofon açılırsa öğrencinin sesi, yazıya çevrilmek üzere tarayıcının ses tanıma hizmetine gider.") : null,
+      ASISTAN.tur() === "sunucu" && ASISTAN.sesVar() ? h("p", "Yanıtlar istenirse yapay zekâ sesiyle okunur. " + ASISTAN.AD + "'nin kendi sesi cihazın içinde üretilir; cihazın sesi seçilirse yanıt metni tarayıcının konuşma hizmetine gidebilir.") : null,
       h("p", merak ? "Asistan çocukların merak ettiği soruları kısaca yanıtlar. Yanılabilir; yetişkin gözetiminde kullanın." : "Asistan cevabı söylemez, ipucu ve sorularla düşündürür. Yine de yanılabilir; yetişkin gözetiminde kullanın."), tamam));
     tamam.focus({ preventScroll: true });
   }

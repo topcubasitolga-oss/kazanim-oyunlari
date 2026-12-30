@@ -222,6 +222,8 @@ h1, h2, h3 { font-family: var(--yazi); line-height: 1.1; margin: 0; letter-spaci
 .rafkaro { display: grid; align-content: start; justify-items: center; gap: 10px; padding: 10px 10px 14px; border-radius: var(--k2); border: 1.5px solid var(--cizgi); background: var(--beyaz); font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; }
 .altlik { margin-top: 96px; padding-block: 28px 44px; border-top: 1.5px solid var(--cizgi); }
 .altlik p { max-width: 92ch; margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: var(--murekkep-2); }
+.altlik p:has(> .altbag) { margin-block: -6px 0; }
+.altbag { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .22em; }
 
 /* fare ile gezinme: tek işaret, öğe hafifçe kalkar */
 @media (hover: hover) {
@@ -1387,14 +1389,55 @@ img.adim-resim { padding: 8px 12px 0; }
 .canli-durum { flex: 1; min-width: 0; }
 .canli-isik { flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; animation: canli-isik 1.1s ease-in-out infinite; }
 @keyframes canli-isik { 50% { opacity: .35; scale: .8; } }
+.asistan-canli { margin-top: 10px; }
+/* Canlı konuşmanın sahnesi: Bilge'nin büstü pencerenin üstünde durur (app.js: bilgeBust). Dinlerken arkasında halka genişler, düşünürken
+   başının yanında üç nokta zıplar, konuşurken gagası ses düzeyine göre açılır, gözünü kırpar. Büstün kesik altı sahnenin dışında kalır. */
+.bilge-sahne { --sahne: clamp(128px, 26svh, 208px); position: relative; flex: none; height: var(--sahne); overflow: hidden; background: var(--gunes); }
+.bilge-sahne[hidden] { display: none; }
+.bilge-sahne::before { content: ""; position: absolute; left: 50%; top: 10%; height: 130%; aspect-ratio: 1; border-radius: 50%; background: var(--gunes-acik); translate: -50% 0; }
+.bilge-bust { position: absolute; left: 50%; top: 8px; height: calc(var(--sahne) * 1.22); aspect-ratio: 401 / 503; translate: -50% 0; }
+.bk-dur { display: block; width: 100%; height: 100%; user-select: none; }
+.bk-kat { position: absolute; height: auto; opacity: 0; pointer-events: none; user-select: none; }
+.bk-goz { z-index: 1; }
+.bs-halka { position: absolute; left: 50%; top: 56%; height: 76%; aspect-ratio: 1; border: 3px solid var(--beyaz); border-radius: 50%; translate: -50% -50%; opacity: 0; }
+.bilge-sahne[data-hal="dinle"] .bs-halka { animation: bs-halka 1.6s ease-out infinite; }
+@keyframes bs-halka { from { opacity: .9; scale: .7; } to { opacity: 0; scale: 1.55; } }
+.bs-nokta { position: absolute; left: calc(50% + var(--sahne) * .3); top: 12%; z-index: 2; display: none; gap: 4px; padding: 9px 10px; border-radius: 14px 14px 14px 4px; background: var(--beyaz); box-shadow: var(--golge-1); }
+.bilge-sahne[data-hal="dusun"] .bs-nokta { display: flex; }
+.bs-nokta i { width: 7px; height: 7px; border-radius: 50%; background: var(--murekkep-2); animation: bs-nokta 1s ease-in-out infinite; }
+.bs-nokta i:nth-child(2) { animation-delay: .15s; }
+.bs-nokta i:nth-child(3) { animation-delay: .3s; }
+@keyframes bs-nokta { 0%, 60%, 100% { translate: 0 0; opacity: .45; } 30% { translate: 0 -5px; opacity: 1; } }
+.bilge-sahne[data-hal="dusun"] .bilge-bust { transform-origin: 50% 100%; animation: bs-salin 2.4s ease-in-out infinite; }
+@keyframes bs-salin { 50% { rotate: 2deg; } }
+/* Canlı konuşmada pencere büyür, yazı kutusu ve hazır sorular gizlenir: konuşma sesle yürür, yazışma altta akar. */
+.asistan.canli { max-height: min(720px, calc(var(--gorunen, 100svh) - 32px)); }
+.asistan.canli .asistan-bas img, .asistan.canli .asistan-form, .asistan.canli .asistan-hazir { display: none; }
+.asistan.canli .asistan-akis { min-height: 88px; }
+/* Ses seçimi: Bilge'nin kendi sesi (bir kez iner) ya da cihazın sesi. Seçim açıkken hazır sorular gizlenir (dar pencerede yer kalsın). */
+.asistan-govde:has(.asistan-seskutu:not([hidden])) .asistan-hazir { display: none; }
+.asistan-seskutu { display: grid; gap: 8px; margin: 0 14px 10px; padding: 12px; border: 1.5px solid var(--cizgi); border-radius: var(--k2); background: var(--kagit); }
+.asistan-seskutu[hidden] { display: none; }
+.seskutu-bas { font-size: 15px; }
+.sessec { display: grid; gap: 2px; padding: 10px 14px; border: 1.5px solid var(--girdi-cizgi); border-radius: 14px; background: var(--beyaz); text-align: left; transition: scale var(--bas) var(--yum); }
+.sessec b { font-size: 15px; }
+.sessec small { font-size: 13px; line-height: 1.35; color: var(--murekkep-2); }
+.sessec:active { scale: .98; }
+.seskutu-cubuk { height: 10px; border-radius: var(--hap); background: var(--sis); overflow: hidden; }
+.seskutu-cubuk i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--zumrut); transition: width .2s linear; }
+.seskutu-not { margin: 0; font-size: 13px; line-height: 1.4; color: var(--murekkep-2); }
+.seskutu-dug { display: flex; flex-wrap: wrap; gap: 6px; }
+.asistan-seskutu .metindug { justify-self: start; margin: 0; font-size: 13px; }
+.asistan-seskutu .go { justify-self: start; }
 /* Uzun sözcük seçeneğin sağ üstündeki dinle düğmesinin altına girmesin (pencere yana oturunca seçenekler daralır). */
 .yeni-ev .opts:not(.baglam) .optw:has(.ospk) .opt { padding-inline: 50px; }
-@media (prefers-reduced-motion: reduce) { .tavusla.durt, .canli-isik { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tavusla.durt, .canli-isik, .bs-halka, .bs-nokta i, .bilge-bust { animation: none !important; } }
 .asistan-not { flex: 1 1 200px; margin: 0; font-size: 13px; line-height: 1.4; color: var(--murekkep-2); }
 .asistan-bilgi { display: grid; justify-items: start; gap: 12px; padding: 16px; font-size: 15px; line-height: 1.5; }
 .asistan-bilgi p { margin: 0; }
 @media (max-width: 620px) {
   .asistan { right: 0; bottom: var(--klavye, 0px); left: 0; width: auto; max-height: min(60svh, calc(var(--gorunen, 100svh) - 8px)); border-radius: var(--k3) var(--k3) 0 0; }
+  .asistan.canli { max-height: calc(var(--gorunen, 100svh) - 8px); }
 }
 /* Geniş ekran: pencere şablon listesinin yerine, oyunun yanındaki sütuna oturur; sayfa kayınca yerinde kalır. */
 @media (min-width: 1000px) {

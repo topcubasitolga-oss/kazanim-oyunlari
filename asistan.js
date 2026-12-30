@@ -8,8 +8,9 @@
    1 Claude'daki kopyada sayfanın kendi yetenekleri: "sample" (Claude'a sorar), "tts" (yanıtı doğal sesle okur), "dictation" (konuşmayı yazıya çevirir).
      Anahtar gerekmez; sayfayı açan kişinin Claude hesabıyla çalışır.
    2 Sitede: ADRES ile verilen sunucu ucu (kaynak/asistan/index.ts; Supabase'de "tavus-asistan"). Uç, Anthropic'in Messages API'sine Haiku modeliyle sorar.
-     Sitede konuşarak yazma tarayıcının kendi ses tanımasıyla (Chrome, Edge, Safari), sesli yanıt cihazın Türkçe sesiyle çalışır:
-     yanıt önceden bilinmediği için hazır (C) sesle okunamaz. Mikrofon açılınca ses, yazıya çevrilmek üzere tarayıcının hizmetine gider; site saklamaz.
+     Sitede konuşarak yazma tarayıcının kendi ses tanımasıyla (Chrome, Edge, Safari) çalışır; mikrofon açılınca ses, yazıya çevrilmek üzere
+     tarayıcının hizmetine gider, site saklamaz. Sesli yanıt için iki ses vardır (aşağıda "sesli yanıt"): Bilge'nin kendi sesi (sitedeki
+     anlatıcının ses modeli, tarayıcının içinde çalışır; metin cihazdan çıkmaz) ve cihazın Türkçe sesi. Hangisiyle konuşulacağını kullanıcı seçer.
      Anthropic API anahtarı yalnızca o sunucuda durur. Buraya, siteye ya da depoya YAZILMAZ: sitenin dosyalarını herkes okur.
      ACIK_ANAHTAR başka bir şeydir: Supabase'in herkese açık (publishable) anahtarıdır, tarayıcıda durmak için vardır, gizli değildir.
    3 İkisi de yoksa asistan görünmez.
@@ -35,6 +36,8 @@ const ASISTAN = (function () {
   const yenidenNotu = b => b && b.mod === "merak" ? "(Sistem notu: az önceki yanıtın boş geldi. Öğrencinin son mesajını kısa ve yaşına uygun biçimde yanıtla.)" : "(Sistem notu: az önceki yanıtın doğru cevabı ele veriyordu. Cevabı ve seçeneklerin yazısını hiç anmadan, tek bir yönlendirici soru sor.)";
   const hazirIpucu = (n, b) => b && b.mod === "merak" ? HAZIR_MERAK : HAZIR_IPUCU[Math.max(0, n - 1) % HAZIR_IPUCU.length];
   let tasiyici = null, ses = null, dikte = null, basladi = false, durumu = "yok";   // durumu: yok | bekliyor | acik
+  let cihaz = null, model = null;        // sitedeki iki ses: cihazın Türkçe sesi ve Bilge'nin kendi sesi (aşağıda); ses seçili olandır
+  const SES_ANAHTAR = "ko-bilge-ses";    // seçim cihazda saklanır: "model" ya da "cihaz"
   const dinleyen = [];
 
   /* Asistanın kuralları. b: { sinif, ders, cikti, soru, secenekler: [..], dogru, metin } ya da merak modunda { mod: "merak", sinif } */
@@ -126,27 +129,219 @@ const ASISTAN = (function () {
       onPartial(f) { ara = f; }, onFinal(f) { kes = f; }, onState(f) { hal = f; }
     };
   }
-  /* Sitede sesli yanıt: cihazın Türkçe sesi (varsa). Oyunun kendi seslendirmesi hazır sestir; burada yanıt önceden bilinmediği için cihazın sesi kullanılır. */
+  /* ---------- sesli yanıt (sitede) ----------
+     Yanıt önceden bilinmediği için hazır ses olamaz. İki ses vardır, ikisi de aynı arayüzü verir:
+       speak(metin, olay)  söz bitince çözülür: {} olağan, { sessiz: true } ses çıkmadı, { kesildi: true } durduruldu, { hata: true }
+       olay.basla()        ses gerçekten başlayınca;  olay.duzey(0-1) konuşma sürerken ses düzeyi (Bilge'nin gagası buna göre oynar)
+       ac()                bir dokunuşun içinden çağrılır: telefonlar sesin ilk kez dokunuşla başlamasını ister
+     1 Bilge'nin kendi sesi (modelSesi): sitedeki anlatıcının ses modeli tarayıcının içinde çalışır (bilge-ses-isci.js). İlk kullanımda
+       dosyalar bir kez iner (yaklaşık 160 MB), sonra tarayıcının önbelleğinden açılır. Metin cihazdan çıkmaz.
+     2 Cihazın Türkçe sesi (cihazSesi): hemen hazırdır, kalitesi cihaza göre değişir. */
+  // Yanıtı cümlelere böler; çok kısa parçalar komşusuna eklenir (ilk ses çabuk gelsin, tonlama da bozulmasın).
+  function cumleler(metin) {
+    const ham = String(metin == null ? "" : metin).replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]*["”’')\]]*\s*/g) || [];
+    const cik = [];
+    for (const p of ham) { const t = p.trim(); if (!t) continue; if (cik.length && (cik[cik.length - 1].length < 22 || t.length < 10)) cik[cik.length - 1] += " " + t; else cik.push(t); }
+    return cik;
+  }
+  // Model rakam ve işaret okumaz: sayılar yazıya, işlem işaretleri söze çevrilir ("3. adım" üçüncü adım, "3/4" dörtte üç, "2,5" iki virgül beş).
+  const BIR = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"], ON = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
+  const SIRA = { "sıfır": "sıfırıncı", bir: "birinci", iki: "ikinci", "üç": "üçüncü", "dört": "dördüncü", "beş": "beşinci", "altı": "altıncı", yedi: "yedinci", sekiz: "sekizinci", dokuz: "dokuzuncu", on: "onuncu",
+    yirmi: "yirminci", otuz: "otuzuncu", "kırk": "kırkıncı", elli: "ellinci", "altmış": "altmışıncı", "yetmiş": "yetmişinci", seksen: "sekseninci", doksan: "doksanıncı", "yüz": "yüzüncü", bin: "bininci", milyon: "milyonuncu", milyar: "milyarıncı" };
+  function sayiOku(n) {
+    n = Math.floor(Math.abs(Number(n)));
+    if (!isFinite(n)) return "";
+    if (n === 0) return "sıfır";
+    const p = [];
+    for (const [d, ad] of [[1e9, "milyar"], [1e6, "milyon"], [1000, "bin"]]) if (n >= d) { const k = Math.floor(n / d); n %= d; p.push(d === 1000 && k === 1 ? ad : sayiOku(k) + " " + ad); }
+    if (n >= 100) { const y = Math.floor(n / 100); n %= 100; p.push(y === 1 ? "yüz" : BIR[y] + " yüz"); }
+    if (n >= 10) { p.push(ON[Math.floor(n / 10)]); n %= 10; }
+    if (n) p.push(BIR[n]);
+    return p.join(" ");
+  }
+  const siraOku = n => { const p = sayiOku(n).split(" "), son = p.pop(); return p.concat(SIRA[son] || son).join(" "); };
+  // bulunma eki: dörtte, ikide, altıda, kırkta
+  const deEki = soz => { const unlu = (soz.match(/[aeıioöuü](?=[^aeıioöuü]*$)/) || ["e"])[0]; return soz + (/[çfhkpsşt]$/.test(soz) ? "t" : "d") + ("aıou".includes(unlu) ? "a" : "e"); };
+  function sesMetni(t) {
+    const hane = x => x.split("").map(y => sayiOku(+y)).join(" ");
+    return String(t == null ? "" : t)
+      .replace(/(\d)\s*[+]\s*(?=\d)/g, "$1 artı ").replace(/(\d)\s*[−–-]\s*(?=\d)/g, "$1 eksi ").replace(/(\d)\s*[×xX*]\s*(?=\d)/g, "$1 çarpı ").replace(/(\d)\s*÷\s*(?=\d)/g, "$1 bölü ").replace(/\s*=\s*/g, " eşittir ")
+      .replace(/(\d{1,3})((?:\.\d{3})+)(?!\d)/g, (_, a, b) => a + b.replace(/\./g, ""))
+      .replace(/%\s*(\d+)/g, (_, a) => "yüzde " + a)
+      .replace(/(\d+),(\d+)/g, (_, a, b) => sayiOku(+a) + " virgül " + (b.length > 2 || b[0] === "0" ? hane(b) : sayiOku(+b)))
+      .replace(/(\d+)\s*\/\s*(\d+)/g, (_, a, b) => deEki(sayiOku(+b)) + " " + sayiOku(+a))
+      .replace(/(\d+)\.(?=\s+[a-zçğıöşü])/g, (_, a) => siraOku(+a))
+      .replace(/\d+/g, a => a.length > 9 ? hane(a) : sayiOku(+a))
+      .replace(/\s+/g, " ").trim();
+  }
+
+  /* Cihazın Türkçe sesi. Sözün gelmemesinin bilinen iki nedeni burada giderilir: Chrome, cancel() ile speak() art arda gelirse sözü
+     yutabilir (araya kısa bir bekleme konur); iPhone ve iPad ilk sözü bir dokunuşun içinde ister (ac). Söz hiç başlamazsa { sessiz: true } döner. */
   function cihazSesi() {
-    const s = typeof window !== "undefined" && window && window.speechSynthesis, Soz = typeof window !== "undefined" && window && window.SpeechSynthesisUtterance;
+    const w = typeof window !== "undefined" && window ? window : null, s = w && w.speechSynthesis, Soz = w && w.SpeechSynthesisUtterance;
     if (!s || !Soz) return null;
     const puan = v => (/natural|online|neural|enhanced|premium|wavenet/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 3 : 0);
     const sec = () => { try { return (s.getVoices() || []).filter(v => /^tr/i.test(v.lang)).sort((x, y) => puan(y) - puan(x))[0] || null; } catch (e) { return null; } };
     sec();   // ses listesi ilk çağrıdan sonra dolar
+    let tur = 0, acik = false, durdur = null;
     return {
       cihaz: true, hazir: () => !!sec(),
-      speak(metin) {
+      ac() {
+        if (acik) return; acik = true;
+        try { const u = new Soz(" "); u.volume = 0; u.lang = "tr-TR"; s.speak(u); } catch (e) {}
+      },
+      speak(metin, olay) {
+        const benim = ++tur; olay = olay || {};
+        if (durdur) durdur();
         return new Promise(bitti => {
-          try {
-            s.cancel();
-            const u = new Soz(String(metin)), v = sec(); u.lang = "tr-TR"; u.rate = 0.92; if (v) u.voice = v;
-            const son = () => { clearTimeout(z); bitti(); }, z = setTimeout(son, 2500 + String(metin).length * 130);
-            u.onend = son; u.onerror = son; s.speak(u);
-          } catch (e) { bitti(); }
+          const parca = cumleler(metin);
+          let i = 0, basladi = false, bitmis = false, nabiz = 0, bekci = 0, t0 = 0;
+          const son = r => { if (bitmis) return; bitmis = true; durdur = null; clearInterval(nabiz); clearTimeout(bekci); if (olay.duzey) olay.duzey(0); bitti(r || {}); };
+          const baslat = () => {
+            if (basladi) return; basladi = true; t0 = Date.now();
+            if (olay.basla) olay.basla();
+            // Cihaz sesinin düzeyi okunamaz: konuşma sürerken gaga hece hızında açılıp kapanır.
+            nabiz = setInterval(() => { const t = Date.now() - t0; if (olay.duzey) olay.duzey(0.2 + 0.8 * Math.abs(Math.sin(t / 95) * Math.sin(t / 310))); }, 70);
+          };
+          durdur = () => son({ kesildi: true });
+          const sonraki = () => {
+            if (bitmis) return;
+            if (benim !== tur) return son({ kesildi: true });
+            if (i >= parca.length) return son(basladi ? {} : { sessiz: true });
+            const yazi = parca[i++], u = new Soz(yazi), v = sec(), tSoz = Date.now();
+            u.lang = "tr-TR"; u.rate = 0.95; u.pitch = 1.08; if (v) u.voice = v;
+            clearTimeout(bekci);
+            // Söz hiç başlamazsa (ses motoru yanıt vermiyor) sonsuza dek beklenmez.
+            bekci = setTimeout(() => { if (basladi) return sonraki(); try { s.cancel(); } catch (e) {} son({ sessiz: true }); }, 4000 + yazi.length * 130);
+            u.onstart = () => { if (!bitmis && benim === tur) baslat(); };
+            u.onend = () => { if (!basladi && Date.now() - tSoz > Math.max(500, yazi.length * 30)) baslat(); sonraki(); };   // başladığını bildirmeyen motor
+            u.onerror = e => { if (e && (e.error === "interrupted" || e.error === "canceled")) son({ kesildi: true }); else sonraki(); };
+            try { s.speak(u); } catch (e) { son({ hata: true }); }
+          };
+          try { if (s.speaking || s.pending) s.cancel(); if (s.paused) s.resume(); } catch (e) {}
+          setTimeout(sonraki, 120);
         });
       },
-      stop() { try { s.cancel(); } catch (e) {} }
+      stop() { tur++; if (durdur) durdur(); try { s.cancel(); } catch (e) {} }
     };
+  }
+
+  /* Bilge'nin kendi sesi: model bir işçide (Web Worker) çalışır, sayfa donmaz. Yanıt cümle cümle üretilir: ilk cümle çalarken sıradaki
+     hazırlanır. Ses bir Audio öğesiyle çalınır (telefonun sessiz anahtarından etkilenmez). Hız: üretim süresinin ses süresine oranı
+     (oran) 1'in altındaysa konuşma akıcıdır; yavaş cihazda cümle araları uzar. */
+  function modelSesi() {
+    const w = typeof window !== "undefined" && window ? window : null;
+    if (!w || !w.Worker || !w.WebAssembly || !w.Audio || !w.URL || !w.Blob || typeof document === "undefined") return null;
+    const SES_NO = 5, HIZ = 0.95, BOYUT = 160;   // 5: genç erkek sesi (M1). BOYUT: ilk indirme, MB
+    const cal = new w.Audio(); cal.preload = "auto";
+    let isci = null, hal = "yok", soz = null, no = 0, tur = 0, oran = 0, acik = false, durdur = null;
+    const bekleyen = new Map(), dinleyen = new Set();
+    // 16 bit WAV. Düzey: tepe 0,9'a çekilir (en çok 2,6 kat); baş ve sonda 8 ms yumuşak geçiş.
+    function wav(pcm, hz) {
+      let tepe = 1e-4;
+      for (let i = 0; i < pcm.length; i++) { const a = pcm[i] < 0 ? -pcm[i] : pcm[i]; if (a > tepe) tepe = a; }
+      const kazanc = Math.min(2.6, Math.max(1, 0.9 / tepe)), n = pcm.length, b = new ArrayBuffer(44 + 2 * n), v = new DataView(b);
+      const yaz = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      yaz(0, "RIFF"); v.setUint32(4, 36 + 2 * n, true); yaz(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, hz, true); v.setUint32(28, 2 * hz, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); yaz(36, "data"); v.setUint32(40, 2 * n, true);
+      const kenar = Math.max(1, Math.min(n >> 1, Math.round(hz * 0.008)));
+      for (let i = 0; i < n; i++) { let x = pcm[i] * kazanc; if (i < kenar) x *= i / kenar; else if (i >= n - kenar) x *= (n - 1 - i) / kenar; v.setInt16(44 + 2 * i, Math.max(-1, Math.min(1, x)) * 32767, true); }
+      return { blob: new w.Blob([b], { type: "audio/wav" }), kazanc };
+    }
+    // Ses düzeyi: saniyede 30 değer (0-1).
+    function zarf(pcm, hz, kazanc) {
+      const adim = Math.max(1, Math.round(hz / 30)), z = new Float32Array(Math.ceil(pcm.length / adim));
+      for (let k = 0; k < z.length; k++) { let t = 0; const son = Math.min(pcm.length, (k + 1) * adim); for (let i = k * adim; i < son; i++) t += pcm[i] * pcm[i]; z[k] = Math.min(1, Math.sqrt(t / adim) * kazanc / 0.22); }
+      return z;
+    }
+    function ac() {   // ilk çalma bir dokunuşun içinde olmalı: kısa bir sessizlik çalınır
+      if (acik) return; acik = true;
+      try { cal.src = w.URL.createObjectURL(wav(new Float32Array(2205), 44100).blob); const p = cal.play(); if (p && p.catch) p.catch(() => { acik = false; }); } catch (e) { acik = false; }
+    }
+    function cokus(err) {
+      hal = "hata"; soz = null; dinleyen.clear();
+      bekleyen.forEach(b => b.ret(err)); bekleyen.clear();
+      try { if (isci) isci.terminate(); } catch (e) {}
+      isci = null;
+    }
+    // Dosyaları indirir (ya da önbellekten açar) ve modeli kurar. bildir(inen, toplam) bayt olarak ilerlemeyi alır. Hata olursa yeniden denenebilir.
+    function yukle(bildir) {
+      if (bildir) dinleyen.add(bildir);
+      if (soz) return soz;
+      hal = "iniyor";
+      const benimSoz = soz = new Promise((tamam, ret) => {
+        try { isci = new w.Worker(new URL("bilge-ses-isci.js", document.baseURI), { type: "module" }); } catch (e) { return ret(e); }
+        isci.onmessage = e => {
+          const m = e.data || {};
+          if (m.tip === "ilerleme") dinleyen.forEach(f => { try { f(m.inen, m.toplam); } catch (err) {} });
+          else if (m.tip === "hazir") { hal = "hazir"; dinleyen.clear(); tamam(); }
+          else if (m.no != null && (m.tip === "ses" || m.tip === "hata")) { const b = bekleyen.get(m.no); bekleyen.delete(m.no); if (b) { if (m.tip === "ses") b.tamam(m); else b.ret(new Error(m.ileti)); } }
+          else if (m.tip === "hata") ret(new Error(m.ileti));
+        };
+        isci.onerror = e => { try { e.preventDefault(); } catch (err) {} const h = new Error("ses işçisi durdu"); ret(h); if (hal === "hazir") cokus(h); };
+        isci.postMessage({ tip: "yukle", kok: new URL("ses/", document.baseURI).href, sid: SES_NO });
+      });
+      benimSoz.catch(err => { if (soz === benimSoz) cokus(err); });
+      return soz;
+    }
+    function uret(metin, adim) {
+      return new Promise((tamam, ret) => { if (!isci) return ret(new Error("ses kapalı")); const n = ++no; bekleyen.set(n, { tamam, ret }); isci.postMessage({ tip: "soyle", no: n, metin, hiz: HIZ, adim }); })
+        .then(m => { const sn = m.pcm.length / m.hz; if (sn > 0.5) oran = m.sure / 1000 / sn; return m; });
+    }
+    // Bir cümleyi çalar: "bitti", "kesildi" ya da (tarayıcı çalmaya izin vermediyse) "calmadi".
+    function cal1(m, olay, basla) {
+      return new Promise(bitti => {
+        const k = wav(m.pcm, m.hz), z = zarf(m.pcm, m.hz, k.kazanc), adres = w.URL.createObjectURL(k.blob);
+        let kare = 0, bitmis = false, caldi = false;
+        const son = neden => {
+          if (bitmis) return; bitmis = true; durdur = null;
+          if (kare) w.cancelAnimationFrame(kare);
+          clearTimeout(zaman); cal.onended = cal.onerror = null;
+          try { w.URL.revokeObjectURL(adres); } catch (e) {}
+          if (olay.duzey) olay.duzey(0);
+          bitti(neden || (caldi ? "bitti" : "calmadi"));
+        };
+        const zaman = setTimeout(() => son(), (m.pcm.length / m.hz) * 1000 + 5000);
+        const don = () => { if (bitmis) return; if (olay.duzey) olay.duzey(z[Math.min(z.length - 1, Math.floor(cal.currentTime * 30))] || 0); kare = w.requestAnimationFrame(don); };
+        durdur = () => { try { cal.pause(); } catch (e) {} son("kesildi"); };
+        cal.onended = () => son("bitti"); cal.onerror = () => son();
+        const tamam = () => { if (bitmis) return; caldi = true; basla(); don(); };
+        try { cal.src = adres; const p = cal.play(); if (p && p.then) p.then(tamam, () => son()); else tamam(); } catch (e) { son(); }
+      });
+    }
+    async function speak(metin, olay) {
+      const benim = ++tur; olay = olay || {};
+      if (durdur) durdur();
+      try { await yukle(); } catch (e) { return { hata: true }; }
+      if (benim !== tur) return { kesildi: true };
+      const parca = cumleler(sesMetni(metin));
+      if (!parca.length) return {};
+      // İlk ses çabuk gelsin: ilk cümle uzunsa ilk virgülünden bölünür (kalanı, o çalarken üretilir).
+      const bol = parca[0].length > 44 && parca[0].match(/^(.{14,60}?[,;:])\s+(.{12,})$/);
+      if (bol) parca.splice(0, 1, bol[1], bol[2]);
+      const adim = () => oran && oran < 0.5 ? 8 : 5;   // hızlı cihazda daha temiz ses (8 adım), öbürlerinde 5 adım
+      const birak = () => { try { if (isci) isci.postMessage({ tip: "iptal", no }); } catch (e) {} return { kesildi: true }; };
+      let sonraki = uret(parca[0], adim()), basladi = false, atlanan = 0;
+      for (let i = 0; i < parca.length; i++) {
+        let m = null;
+        // Tek cümle üretilemezse (işçi ayaktaysa) o cümle atlanır, yanıtın kalanı okunur; işçi durduysa okuma biter.
+        try { m = await sonraki; } catch (e) { if (benim !== tur) return { kesildi: true }; if (hal !== "hazir") return { hata: true }; atlanan++; }
+        if (benim !== tur) return birak();
+        sonraki = i + 1 < parca.length ? uret(parca[i + 1], adim()) : null;   // sıradaki cümle, bu çalarken üretilir
+        if (sonraki) sonraki.catch(() => {});
+        if (!m || !m.pcm.length) continue;
+        const r = await cal1(m, olay, () => { if (!basladi) { basladi = true; if (olay.basla) olay.basla(); } });
+        if (benim !== tur || r === "kesildi") return birak();
+        if (r === "calmadi") return { sessiz: true };
+      }
+      return basladi ? {} : atlanan ? { hata: true } : { sessiz: true };
+    }
+    function stop() { tur++; if (durdur) durdur(); try { cal.pause(); } catch (e) {} }
+    // Dosyalar bu tarayıcıya daha önce indirildi mi? (indirme uyarısı ona göre gösterilir)
+    function onbellekte() {
+      try { return w.caches.open("bilge-ses-1").then(c => c.match(new URL("ses/m/vector_estimator.int8.onnx", document.baseURI).href)).then(v => !!v).catch(() => false); } catch (e) { return Promise.resolve(false); }
+    }
+    return { model: true, BOYUT, hazir: () => hal === "hazir", durum: () => hal, oran: () => oran, yukle, speak, stop, ac, onbellekte };
   }
 
   /* Taşıyıcıyı arar. Sayfa beklemez: bulununca dinleyenlere haber verilir (soru ekranındaki düğme o zaman belirir). */
@@ -169,7 +364,10 @@ const ASISTAN = (function () {
           if (!r.ok) throw { code: r.status === 429 ? "rate_limited" : r.status === 503 ? "anahtar_yok" : "sunucu", durum: j.durum || r.status };
           return j.yanit;
         }) });
-      ses = cihazSesi(); dikte = tarayiciDikte();
+      cihaz = cihazSesi(); model = modelSesi(); dikte = tarayiciDikte();
+      // Hangi sesle konuşulacağını kullanıcı seçer (app.js: ses seçimi); seçim cihazda saklanır.
+      let secim = ""; try { secim = localStorage.getItem(SES_ANAHTAR) || ""; } catch (e) {}
+      ses = secim === "model" && model ? model : secim === "cihaz" && cihaz ? cihaz : null;
     }
   }
   // Sayfanın "sample" yeteneği kural alanı tanımaz ve önceki çağrıyı hatırlamaz: kurallar her çağrıda ilk mesajın başına eklenir.
@@ -193,16 +391,37 @@ const ASISTAN = (function () {
     try { y = duz(await tasiyici.sor(b, yeniden, undefined, signal)); } catch (e) { y = ""; }
     return y && ac(y) ? y : hazirIpucu(benim.length, b);
   }
-  // Yanıtı sesli okur; söz bitince çözülür. Claude'daki kopyada doğal ses (çocuk dinleyici için 0,9 hız), sitede cihazın Türkçe sesi. Ses yoksa sessiz kalır.
-  function oku(metin) {
-    if (!ses) return Promise.resolve();
-    try { return Promise.resolve(ses.speak(metin, { language: "tr", rate: 0.9 })).catch(e => { if (e && e.code === "not_granted") ses = null; }); } catch (e) { return Promise.resolve(); }
+  /* Yanıtı sesli okur; söz bitince sonuçla çözülür ({} olağan, { sessiz: true } ses çıkmadı, { kesildi: true }, { hata: true }).
+     Claude'daki kopyada doğal ses (çocuk dinleyici için 0,9 hız), sitede seçilen ses (Bilge'nin kendi sesi ya da cihazın sesi). */
+  function oku(metin, olay) {
+    if (!ses) return Promise.resolve({ sessiz: true });
+    try {
+      return Promise.resolve(ses.speak(metin, ses.cihaz || ses.model ? olay : { language: "tr", rate: 0.9 }))
+        .then(r => r || {}, e => { if (e && e.code === "not_granted") ses = null; return { hata: true }; });
+    } catch (e) { return Promise.resolve({ hata: true }); }
   }
   function sus() { try { if (ses) ses.stop(); } catch (e) {} }
+  // Sitede ses seçimi: "model" (Bilge'nin kendi sesi) ya da "cihaz". Seçim cihazda saklanır.
+  function sesSec(ad) {
+    const yeni = ad === "model" ? model : ad === "cihaz" ? cihaz : null;
+    if (!yeni) return false;
+    sus(); ses = yeni;
+    try { localStorage.setItem(SES_ANAHTAR, ad); } catch (e) {}
+    return true;
+  }
 
-  return { EN_COK_MESAJ, EN_UZUN, MODEL, AD, AD_E, TAM_AD, TAM_AD_E, kural, temizle, eleVeriyor, hazirla, sor, oku, sus,
-    acik: () => !!tasiyici, durum: () => durumu, tur: () => tasiyici ? tasiyici.tur : "", sesVar: () => !!ses && (!ses.hazir || ses.hazir()), dikte: () => dikte,
-    // Canlı konuşma (dinle, yanıtla, sesli söyle, yeniden dinle): sözün bittiği kesin bilinen yerde, yani sitede cihaz sesiyle açılır.
-    canliVar: () => !!(dikte && ses && ses.cihaz && ses.hazir()),
+  return { EN_COK_MESAJ, EN_UZUN, MODEL, AD, AD_E, TAM_AD, TAM_AD_E, kural, temizle, eleVeriyor, hazirla, sor, oku, sus, cumleler, sesMetni,
+    acik: () => !!tasiyici, durum: () => durumu, tur: () => tasiyici ? tasiyici.tur : "", dikte: () => dikte,
+    // Sesli okuma var mı: Claude'daki kopyada sayfanın ses yeteneği, sitede iki sesten biri.
+    sesVar: () => !!(model || (cihaz && cihaz.hazir()) || (ses && !ses.cihaz && !ses.model)),
+    // Canlı konuşma (dinle, yanıtla, sesli söyle, yeniden dinle): sözün bittiği kesin bilinen yerde, yani sitede açılır.
+    canliVar: () => !!(dikte && (model || (cihaz && cihaz.hazir()))),
+    // Sitedeki seslerin durumu. model: "" (bu tarayıcıda çalışmaz), "yok" (yüklenmedi), "iniyor", "hazir", "hata".
+    sesDurum: () => ({ secili: ses && ses === model ? "model" : ses && ses === cihaz ? "cihaz" : "", model: model ? model.durum() : "", cihaz: !!(cihaz && cihaz.hazir()),
+      boyut: model ? model.BOYUT : 0, yavas: !!(model && model.oran() > 1.7) }),
+    sesSec, sesYukle: bildir => model ? model.yukle(bildir) : Promise.reject(new Error("ses modeli yok")),
+    sesOnbellekte: () => model ? model.onbellekte() : Promise.resolve(false),
+    // Bir dokunuşun içinden çağrılır: iki sesin de sonradan kendiliğinden konuşabilmesi için.
+    sesAc: () => { try { if (cihaz) cihaz.ac(); } catch (e) {} try { if (model) model.ac(); } catch (e) {} },
     hazirOlunca: f => { if (tasiyici) f(); else dinleyen.push(f); } };
 })();

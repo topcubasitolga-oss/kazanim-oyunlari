@@ -27,7 +27,7 @@ class SahteTanima {
 }
 window.SpeechRecognition = window.webkitSpeechRecognition = SahteTanima;
 window.SpeechSynthesisUtterance = function (t) { this.text = t; };
-Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'tr-TR', name: 'Google Türkçe' }], cancel() {}, speak(u) { window.__soylenen.push(u.text); setTimeout(() => u.onend && u.onend(), 40); } } });"""
+Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'tr-TR', name: 'Google Türkçe' }], cancel() {}, speak(u) { window.__soylenen.push(u.text); setTimeout(() => { u.onstart && u.onstart(); setTimeout(() => u.onend && u.onend(), 30); }, 10); } } });"""
 ORTUSME = """() => { const a = document.querySelector('.asistan').getBoundingClientRect();
   return [...document.querySelectorAll('.opts .opt, .q h2')].filter(e => { const r = e.getBoundingClientRect(); return r.left < a.right - 1 && r.right > a.left + 1 && r.top < a.bottom - 1 && r.bottom > a.top + 1; }).length; }"""
 gen = int(sys.argv[1]) if len(sys.argv) > 1 else 1280
@@ -136,13 +136,24 @@ with sync_playwright() as pw:
     dogru(p.locator(".asistan-form .girdi").input_value() == "bu soruyu anlamadım" and p.locator(".msj.ben").count() == once and p.evaluate("__tanima.length") == 1 and p.evaluate("__tanima[0].lang") == "tr-TR", "site: mikrofonla söylenen söz yazı kutusuna düşer, kendiliğinden gönderilmez")
     p.fill(".asistan-form .girdi", "")
     # canlı konuşma: dinler, gönderir, yanıtı sesli söyler, yeniden dinler; iki kez duymazsa kapanır
-    p.evaluate("window.__soz = 'bir ipucu verir misin'"); p.locator(".canli-dug").click(); p.wait_for_timeout(120)
-    dogru(p.locator(".asistan-canli").is_visible() and p.locator(".canli-dug").get_attribute("aria-pressed") == "true", "site: canlı konuşma açılınca durum şeridi görünür")
+    # canlı konuşmadan önce ses sorulur (ilk kez): Bilge'nin kendi sesi (indirilir) ya da cihazın sesi
+    p.locator(".canli-dug").click(); p.wait_for_timeout(200)
+    dogru(p.locator(".asistan-seskutu .sessec").count() == 2 and "MB" in p.locator(".asistan-seskutu .sessec").first.inner_text() and not p.locator(".asistan-canli").is_visible(), "site: canlı konuşmadan önce ses sorulur; kendi sesinin indirme boyutu yazar")
+    p.evaluate("window.__soz = 'bir ipucu verir misin'"); p.locator(".asistan-seskutu .sessec", has_text="Cihazın sesi").click(); p.wait_for_timeout(150)
+    dogru(p.locator(".asistan-canli").is_visible() and p.locator(".canli-dug").get_attribute("aria-pressed") == "true" and p.evaluate("localStorage.getItem('ko-bilge-ses')") == "cihaz", "site: ses seçilince canlı konuşma açılır, durum şeridi görünür, seçim saklanır")
+    dogru(p.locator(".bilge-sahne").is_visible() and p.locator(".bilge-bust .bk-kat").count() == 4 and not p.locator(".asistan-form").is_visible(), "site: canlı konuşmada Bilge sahnede görünür, yazı kutusu gizlenir")
     p.wait_for_timeout(500)
     dogru(p.locator(".msj.ben").last.inner_text() == "bir ipucu verir misin" and "ne isteniyor" in p.locator(".msj.tavus").last.inner_text() and p.evaluate("__soylenen").count("Sence bu soruda bizden ne isteniyor?") == 1, "site: canlı konuşmada söylenen söz gönderilir, yanıt sesli söylenir")
     dogru(p.evaluate("__tanima.length") >= 3, "site: yanıt bitince yeniden dinlemeye geçer")
     p.wait_for_timeout(1400)
     dogru(not p.locator(".asistan-canli").is_visible() and "duyamadım" in p.locator(".asistan-not").inner_text() and p.locator(".canli-dug").get_attribute("aria-pressed") == "false", "site: iki kez üst üste söz duyulmazsa canlı konuşma kapanır")
+    dogru(not p.locator(".bilge-sahne").is_visible() and p.locator(".asistan-form").is_visible() and p.locator(".bilge-bust .bk-dur").evaluate("e => e.complete && e.naturalWidth > 0"), "site: canlı konuşma kapanınca sahne gizlenir, yazı kutusu geri gelir; büst resmi yüklenmiş")
+    # sesli okuma: ses seçili olduğu için sorulmadan açılır, son yanıt okunur; Ses ayarı seçimi yeniden açar
+    n = p.evaluate("__soylenen.length"); p.locator(".sesli-dug").click(); p.wait_for_timeout(400)
+    dogru(p.locator(".sesli-dug").get_attribute("aria-pressed") == "true" and p.evaluate("__soylenen.length") == n + 1 and p.locator(".asistan-seskutu").is_hidden(), "site: sesli okuma seçili sesle açılır, son yanıtı okur")
+    p.locator(".sesli-dug").click(); p.locator(".ses-ayar").click(); p.wait_for_timeout(150)
+    dogru(p.locator(".asistan-seskutu .sessec").count() == 2, "site: Ses ayarı öbür sese geçmek için seçimi yeniden açar")
+    p.locator(".asistan-seskutu .metindug", has_text="Vazgeç").click()
     if len(sys.argv) > 2: p.screenshot(path=f"{sys.argv[2]}/asistan_site_{gen}.png")
     # merak modu: ana sayfada soru olmadan açılır; uca soru bilgisi değil "merak" gider
     p.goto("about:blank"); p.goto("http://127.0.0.1:8765/?deneme#/"); p.wait_for_timeout(900)

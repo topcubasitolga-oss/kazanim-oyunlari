@@ -2,7 +2,8 @@
 # index.html: bütün betikler ve stil içine gömülü tek sayfa.
 # emo-1.js ... emo-4.js: 3B çizimler (data: adresleri; bir dosyada birkaç yüzden fazla olmasın diye bölünür).
 # Sesler (ses/i, ses/p) artifact'a dosya olarak ayrıca yüklenir; sayfa onları göreli yoldan okur.
-# 3B sahneler, karakterler, kapak sırası, Bilge çizimleri, şablon resimleri ve rozetler (img/s, img/k, img/a, img/b, img/o, img/r) çıktı klasörüne kopyalanır; onlar da ayrı dosya olarak yüklenir.
+# 3B sahneler, karakterler, kapak sırası, Bilge çizimleri, şablon resimleri ve rozetler (img/s, img/k, img/a, img/b, img/b/c, img/o, img/r) çıktı klasörüne kopyalanır; onlar da ayrı dosya olarak yüklenir.
+# Bilge'nin ses modeli (ses/m, ses/ort, bilge-ses-isci.js) kopyaya girmez: Claude'daki kopyada yanıtı sayfanın kendi "tts" yeteneği okur.
 import base64, json, re, shutil, sys, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/home/claude/artifact')
@@ -28,11 +29,11 @@ for s in scripts:
     parts.append('<script>\n' + t + '\n</script>')
 head = idx.split('<link rel="stylesheet"')[0]
 if 'claude:search' not in head:
-    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun şablonlardan biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Jokerli Zirve Yarışması ve tek ekranda takımlarla oynanan süreli Bilgi Yarışması vardır. Sesli okuma, 3B sahneler ve 3B karakterler içerir. Ana sayfada güneş sarısı kapakta kuyruğunu açmış mavi tavus kuşu Tavus durur; on iki tüyünün her birinde bir ders vardır. Zemin krem, yazılar lacivert, kartlar pastel renklidir.">', 1)
+    head = head.replace('</title>', '</title>\n<meta name="claude:search" content="İlkokul 1-4. sınıf öğrenme çıktılarına göre hazırlanmış WordWall tarzı eğitsel oyun sitesi. Öğretmen sınıf, ders, tema ve öğrenme çıktısını seçer; çıktıya uygun şablonlardan biriyle soru, eşleştirme, gruplama ve sıralama oyunları başlar. Jokerli Zirve Yarışması ve tek ekranda takımlarla oynanan süreli Bilgi Yarışması vardır. Sesli okuma, 3B sahneler ve 3B karakterler içerir. Ana sayfada güneş sarısı kapakta gözlüklü, kepli Bilge Baykuş ve sekiz hayvan arkadaşı yan yana durur; dersler kapağın altındaki kartlardadır. Bilge Baykuş aynı zamanda soru soran çocuğa ipucu veren yapay zekâ asistanıdır. Zemin krem, yazılar lacivert, kartlar pastel renklidir.">', 1)
 html = head + '<style>\n' + css + '\n</style>\n</head>\n<body>\n<div id="app"></div>\n' + '\n'.join(parts) + '\n</body>\n</html>\n'
 (out / 'index.html').write_text(html)
 resim = []
-for d in ('s', 'k', 'a', 'b', 'o', 'r'):
+for d in ('s', 'k', 'a', 'b', 'b/c', 'o', 'r'):   # b/c: Bilge'nin konuşan büstü (canlı konuşma)
     (out / 'img' / d).mkdir(parents=True, exist_ok=True)
     for f in sorted(p for p in (root / 'img' / d).iterdir() if p.suffix in ('.webp', '.png', '.jpg')):
         shutil.copyfile(f, out / 'img' / d / f.name); resim.append(f)
